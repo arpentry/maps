@@ -1,0 +1,27 @@
+[package]
+name = "arpentry-postman"
+description = "Circuits that cover every road of a region and come back, as the Chinese postman problem has them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The roads come from a routing archive: the reader alone, which builds for wasm, over any
+# positioned read. Unlike tours, whose solver needs only a matrix, a circuit is asked in the
+# archive's own terms -- its road classes and its profiles -- so the reader is always there.
+arpentry-routing.workspace = true
+arpentry-io.workspace = true
+# A region is asked as GeoJSON, and a circuit answered as GeoJSON.
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt", "macros"] }
+arpentry-routing = { workspace = true, features = ["build"] }

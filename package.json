@@ -1,0 +1,12 @@
+{
+    "name": "arpentry-maps",
+    "private": true,
+    "license": "Apache-2.0",
+    "description": "How the Workers of Arpentry Maps are deployed to Cloudflare. Their code is the Cargo workspace beside it.",
+    "workspaces": [
+        "apps/*"
+    ],
+    "scripts": {
+        "package": "npm run deploy --workspaces -- --dry-run"
+    }
+}

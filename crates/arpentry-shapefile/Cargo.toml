@@ -1,0 +1,22 @@
+[package]
+name = "arpentry-shapefile"
+description = "A reader for ESRI shapefiles: the geometries of the .shp file and the attributes of its dBASE table"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The positioned-read capability both files of a shapefile are read through.
+arpentry-io.workspace = true
+# The geometries a record decodes to, and the containment that gives a hole its ring.
+geo.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,53 @@
+# The map as it is drawn: the tiles of the archive on R2, from the `arpentry-worker` crate
+# compiled to wasm, and the styles, sprites and glyphs that draw them. The crate is deployed
+# again as `apps/places` and as `apps/routes`; `SERVICE` below says which this is. Its source
+# stays under `crates/` with the rest of the Rust; only what is deployed lives here.
+#
+# `run_worker_first` sends every request to the Worker before static asset serving gets a
+# say (see below), so `route::route` in the Worker decides what is its own -- `/tiles.json`
+# and the tiles below it -- and `asset` in `serve.rs` hands everything else to the `ASSETS`
+# binding, which answers a file in `dist` or a 404.
+
+name = "maps-tiles"
+main = "../../crates/arpentry-worker/build/worker/shim.mjs"
+compatibility_date = "2026-09-15"
+# At `maps-tiles.<your subdomain>.workers.dev`, until `[[routes]]` names a host of yours
+# (`docs/deploying.md`).
+workers_dev = true
+
+[build]
+# The wasm, then the styles, sprites and glyphs: both write where the lines above point.
+# `package.sh` installs Rust first where it is missing; the styles are compiled by cargo too,
+# so the second step looks for it where the first put it.
+command = "../../crates/arpentry-worker/package.sh && PATH=\"$HOME/.cargo/bin:$PATH\" npm run build"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+# Every request reaches the Worker first, so that `asset` in `serve.rs` can follow the
+# redirect asset serving answers the sprite's retina sheet with before the browser sees it
+# (why that matters is on `asset`), and give every file the CORS header a page on another
+# host needs to read it. The cost is that every static file passes through the Worker rather
+# than being answered at the edge directly; nothing here is heavy enough yet to be worth
+# routing selectively instead.
+run_worker_first = true
+
+# The bucket the archives live in, one for the three Workers: the tiles, the gazetteer, the
+# items and the routes, each an object with a generation of its own. `scripts/upload.sh`
+# writes them all. Make it, or name one you have: `npx wrangler r2 bucket create maps`.
+[[r2_buckets]]
+binding = "ARCHIVE"
+bucket_name = "maps"
+
+[vars]
+SERVICE = "tiles"
+# Whether a request needs an API key, as `?key=`: `off`, not read; `report`, checked and
+# answered all the same, with a warning logged for each request that would be refused; or
+# `enforce`, refused. The last two read what each key grants from a KV namespace bound as
+# `KEYS`, and let the page at `PAGE_ORIGIN` in without one (`docs/api-keys.md`).
+API_KEYS = "off"
+# The archive `arpentry-basemap export` writes, in the Overture flavor, which the styles are
+# compiled for (`scripts/style.mjs`): the two change together.
+ARCHIVE_KEY = "map.pmtiles"
+# The deepest zoom the Worker cuts from the archive's deepest tiles.
+MAX_ZOOM = "20"

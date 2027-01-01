@@ -1,0 +1,28 @@
+[package]
+name = "arpentry-dem"
+description = "Digital elevation models: reading GeoTIFFs and terrain tiles, and tracing contours and hillshade from a grid"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Contours are geometries; the tracer leans on geo for area, containment and smoothing.
+geo.workspace = true
+thiserror.workspace = true
+# The TIFF container and its codecs. What makes a TIFF a GeoTIFF -- the tags that place
+# the pixels on the ground -- is read here.
+tiff.workspace = true
+# Terrain tiles come in archives, as images: read point by point for a router.
+arpentry-pmtiles.workspace = true
+image-webp.workspace = true
+png.workspace = true
+
+[dev-dependencies]
+# The marching squares cases state their expected geometries as WKT.
+wkt.workspace = true

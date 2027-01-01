@@ -1,0 +1,39 @@
+# How to get across the map: road routes, tours and circuits off the routing archive on R2,
+# from the `arpentry-worker` crate compiled to wasm, deployed here a third time beside
+# `apps/tiles` and `apps/places`; `SERVICE` below says which this is. Its source stays under
+# `crates/` with the rest of the Rust; only what is deployed lives here.
+#
+# Nothing here is a file: every path is a route of the Worker's, or a 404.
+
+name = "maps-routes"
+main = "../../crates/arpentry-worker/build/worker/shim.mjs"
+compatibility_date = "2026-09-15"
+# At `maps-routes.<your subdomain>.workers.dev`, until `[[routes]]` names a host of yours
+# (`docs/deploying.md`).
+workers_dev = true
+
+[build]
+# The wasm; on a build machine `package.sh` installs what it needs first.
+command = "../../crates/arpentry-worker/package.sh"
+
+# The bucket `apps/tiles` binds too; see there.
+[[r2_buckets]]
+binding = "ARCHIVE"
+bucket_name = "maps"
+
+[vars]
+SERVICE = "routes"
+# Whether a request needs an API key, as `?key=`: `off`, not read; `report`, checked and
+# answered all the same, with a warning logged for each request that would be refused; or
+# `enforce`, refused. The last two read what each key grants from a KV namespace bound as
+# `KEYS`, and let the page at `PAGE_ORIGIN` in without one (`docs/api-keys.md`).
+API_KEYS = "off"
+# The routing archive `arpentry route build` writes for a car. The Worker serves a car's
+# routes alone (`PROFILE` in the crate's `route.rs`), so this is the one routing archive it
+# reads; the bike's and the walker's need not be in the bucket. Without this object,
+# /routes.json answers with a 503.
+#
+# The key says nothing of the archive's format version, which only the reader deployed
+# with it reads. An archive of a new version therefore goes under another key first
+# (`scripts/upload.sh --key`), and this line names it in the commit that deploys its reader.
+ROUTING_KEY = "map.routing"

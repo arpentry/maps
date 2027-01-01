@@ -1,0 +1,40 @@
+[package]
+name = "arpentry-search"
+description = "Builds and reads a gazetteer: an immutable archive answering where is this? from a prefix"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# A shard is addressed by offset, so the reader is stated over a positioned read, and the
+# same reader serves a file, a byte slice in a test and an R2 range get in the worker.
+arpentry-io.workspace = true
+# A lookup of what is in an area is asked with the rectangle every spatial index here is.
+arpentry-index.workspace = true
+# The directory is a sorted array of fixed-size slots, so a slot is its bytes.
+bytemuck = { workspace = true, features = ["derive"] }
+# A shard's strings and postings compress; its two transducers hardly do, but one inflate
+# of the whole shard is simpler than two ranges and one codec per section.
+flate2 = { workspace = true, features = ["zlib-rs"] }
+# The transducer over normalized names: near minimal space for a set of short strings,
+# prefix queries by walking it, and typo tolerance by intersecting with a Levenshtein
+# automaton, which is what `levenshtein` brings.
+fst = { version = "0.4", features = ["levenshtein"] }
+# The archive is built beside its destination and renamed into place, so a reader sees the
+# whole of it or none of it.
+tempfile.workspace = true
+thiserror.workspace = true
+# Normalizing a name is NFKD plus dropping the combining marks it separates out, so that
+# `Genève` and `Geneve` are one key.
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+# The reader awaits, so its tests need a runtime; a `Vec<u8>` is an `AsyncReadAt` that
+# answers at once, which is what they read.
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }

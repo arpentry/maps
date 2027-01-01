@@ -1,0 +1,60 @@
+[package]
+name = "arpentry-worker"
+description = "The Cloudflare Worker behind the tiles, the places and the routes: one crate deployed three times, reading archives on R2 by range requests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+# A Worker is a wasm module with a JavaScript shim; the rlib is what the native build,
+# and so the workspace's checks and tests, see.
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["entry"]
+# The `fetch` handler as the Worker's entry point. Off for a Worker built on this crate, which
+# has its own and hands `serve::handle` what it does not answer itself.
+entry = []
+
+[lints]
+workspace = true
+
+[dependencies]
+# The archive source that answers every zoom, and the tile coordinates a route names.
+arpentry-pipeline.workspace = true
+arpentry-pmtiles.workspace = true
+# Longitude and latitude live only at the edge of the system, and a Worker is one: a search
+# asks in degrees and is answered in them, and the plane between is Web Mercator.
+arpentry-collection.workspace = true
+# The gazetteer on R2, read through the same positioned reader the tiles are.
+arpentry-search.workspace = true
+# And the items its places link to, the third archive in the bucket.
+arpentry-wikidata.workspace = true
+# The routing archives, one per profile, read as the others are: the reader alone, which is
+# what builds for wasm.
+arpentry-routing.workspace = true
+# The tours of a fleet, planned over those archives' roads.
+arpentry-vrp = { workspace = true, features = ["routing"] }
+# The circuits that cover a region's roads, over the same archives.
+arpentry-postman.workspace = true
+# The archive's metadata is the tile description a browser reads, with the tile URL
+# pointed at this Worker.
+serde_json.workspace = true
+# A token's claims and a key's grant, read from JSON.
+serde.workspace = true
+# A Wikipedia title goes into the query of the URL it is asked at.
+percent-encoding.workspace = true
+# A reader's token, verified where it is spent: the signature, and the parts it is in.
+ed25519-dalek.workspace = true
+base64.workspace = true
+# A customer's API key, hashed into the name its grant is kept under in KV.
+sha2.workspace = true
+
+# The runtime exists only on wasm32; on any other target the crate is its routes and its
+# tests, so that `cargo check --workspace` on a laptop needs no Cloudflare.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+worker.workspace = true
+futures-util.workspace = true

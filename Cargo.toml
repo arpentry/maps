@@ -1,0 +1,147 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+# Shared metadata: every crate inherits these with `field.workspace = true`.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# The oldest compiler the workspace builds on, dependencies included: `Vec::push_mut`, which
+# `opening-hours-syntax` calls, is stable from 1.95. CI builds with this toolchain, read from
+# here, and clippy reads it too, so a suggestion never needs a newer compiler.
+rust-version = "1.95"
+authors = ["Bertil Chapuis"]
+license = "Apache-2.0"
+repository = "https://github.com/arpentry/maps"
+
+# Single source of truth for versions. Crates depend with `dep.workspace = true`
+# so a bump here applies across the workspace.
+[workspace.dependencies]
+arpentry-basemap = { path = "crates/arpentry-basemap" }
+arpentry-cli = { path = "crates/arpentry-cli" }
+arpentry-collection = { path = "crates/arpentry-collection" }
+arpentry-dem = { path = "crates/arpentry-dem" }
+arpentry-gazetteer = { path = "crates/arpentry-gazetteer" }
+arpentry-geoparquet = { path = "crates/arpentry-geoparquet" }
+arpentry-generalize = { path = "crates/arpentry-generalize" }
+arpentry-import = { path = "crates/arpentry-import" }
+arpentry-index = { path = "crates/arpentry-index" }
+arpentry-io = { path = "crates/arpentry-io" }
+arpentry-maplibre = { path = "crates/arpentry-maplibre" }
+arpentry-osm = { path = "crates/arpentry-osm" }
+arpentry-pipeline = { path = "crates/arpentry-pipeline" }
+arpentry-pmtiles = { path = "crates/arpentry-pmtiles" }
+arpentry-postman = { path = "crates/arpentry-postman" }
+# The reader alone unless asked: a Worker answers routes and never builds an archive.
+arpentry-routing = { path = "crates/arpentry-routing", default-features = false }
+arpentry-script = { path = "crates/arpentry-script" }
+arpentry-search = { path = "crates/arpentry-search" }
+arpentry-shapefile = { path = "crates/arpentry-shapefile" }
+arpentry-store = { path = "crates/arpentry-store" }
+arpentry-vrp = { path = "crates/arpentry-vrp" }
+arpentry-wikidata = { path = "crates/arpentry-wikidata" }
+arpentry-worker = { path = "crates/arpentry-worker" }
+anyhow = "1"
+# Gzip is the internal compression of nearly every archive, and the usual tile compression.
+flate2 = "1"
+# Zero-copy casts between a value and its bytes, so a stored type needs no codec of its own.
+bytemuck = "1"
+clap = { version = "4", features = ["derive"] }
+# Substring search at the speed of memory: a dump's line is looked into before it is parsed,
+# and the Wikidata dump is a terabyte of them. Already built, beneath `serde_json`.
+memchr = "2"
+# The page cache is the buffer pool: an index larger than memory is a mapped file.
+memmap2 = "0.9"
+tempfile = "3"
+# Geometry types and the algorithms shared across crates: boolean ops, containment, smoothing.
+geo = "0.33"
+thiserror = "2"
+# The async runtime a remote source answers on, and the client it asks with. Only the
+# features a range read needs: no JSON, no cookies, and rustls rather than a system TLS.
+tokio = { version = "1", default-features = false }
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+# Only the codecs a DEM is published with. fax and jpeg are for scanned documents and
+# photographs, and each brings a decoder this crate would never call.
+tiff = { version = "0.11", default-features = false, features = ["lzw", "deflate"] }
+# The image codecs terrain tiles are published in: WebP by Mapterhorn, PNG by Mapzen and
+# Mapbox. Both decoders are pure Rust, so nothing needs a library of the system.
+image-webp = "0.2"
+png = "0.18"
+# The grammar OpenStreetMap writes opening hours in, parsed as its reference implementation
+# does. Only the parser: evaluating the hours against a clock is the reader's, in the page.
+opening-hours-syntax = "2.1"
+# The server decodes the escapes in a path before it answers it from a file: the space in
+# a fontstack's name. Already built, beneath `url`.
+percent-encoding = "2"
+# A pool for work that is pure per item: the blocks of a PBF file, the tiles of a relief.
+rayon = "1"
+serde_json = "1"
+# A JavaScript engine: a map document may be written as ES modules, as the Java basemap is,
+# and evaluated into JSON. QuickJS is small and complete enough for plain modules; only the
+# module loader is needed, no Rust bindings of classes or async.
+rquickjs = { version = "0.9", features = ["loader"] }
+# Documents are JSON: styles, tilesets and the map they are derived from.
+serde = { version = "1", features = ["derive"] }
+# A hash whose output its specification fixes: how the PMTiles writer finds a repeated tile,
+# and the key the edge keeps a description under.
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+# The server answers a handful of GET routes. A blocking server on a pool of threads is all
+# that takes: rendering a tile is CPU work, so an async runtime would only move it elsewhere.
+tiny_http = "0.12"
+# Test fixtures state their expected geometries as WKT.
+wkt = "0.14"
+# The Parquet container a GeoParquet file is: its footer, its pages and their codecs, decoded a
+# column at a time into Arrow arrays, which is the reader the Arrow project keeps fast: its
+# row-by-row one assembled a planet of Overture at 21 MB/s. Only the codecs GeoParquet is
+# written with, Overture's ZSTD and DuckDB's Snappy.
+parquet = { version = "60", default-features = false, features = ["arrow", "zstd", "snap"] }
+# The arrays a batch of rows is decoded into, and their types. The version is `parquet`'s.
+arrow-array = { version = "60", default-features = false }
+arrow-schema = { version = "60", default-features = false }
+# The buffer a Parquet reader is handed its bytes in. Already built, beneath `reqwest`.
+bytes = "1"
+# The Cloudflare Workers runtime: the fetch handler, the R2 binding and the edge cache.
+worker = "0.8"
+# A reader's token is a JWT the API signs with Ed25519; the places verify it with the public
+# key alone. Verification only, so no randomness and nothing that will not build for wasm.
+ed25519-dalek = { version = "3", default-features = false }
+# The token's three parts are unpadded base64url.
+base64 = "0.23"
+# An API key's grant is kept in KV under the key's SHA-256, so that KV holds no key that
+# works. Already built, beneath `ed25519-dalek`.
+sha2 = { version = "0.11", default-features = false }
+# Streams and futures joined without a runtime: the Worker asks Wikipedia for several
+# articles at once and answers with each as it arrives. Already built, beneath `worker`.
+futures-util = "0.3"
+
+[workspace.lints.rust]
+# `deny` rather than `forbid`: mapping a file is unsafe and no safe API replaces it, so the
+# two mapping functions of `arpentry-store`'s memory module lift this with a documented
+# `#[expect]`. `forbid` would push those lines into a crate of their own, a worse trade than
+# one reviewed exception. Every other crate is unaffected -- an `unsafe` block anywhere else
+# still fails the build.
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.rustdoc]
+# The docs are written for whoever works on this tree, and they name the private constant or
+# module a rule lives in. `cargo doc --document-private-items` renders those targets, and CI
+# builds it so with `-D warnings`, so a link that resolves to nothing still fails.
+private_intra_doc_links = "allow"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# Noisy under `pedantic` for a crate that is mostly domain code.
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+# It would have `assert!(names.is_empty())` written `assert_eq!(names, [] as [String; 0])`, the
+# element type spelled out at each of some seventy assertions so the failure prints the value.
+# The plain test reads better here, and a failing one is run again where it can be looked at.
+assert_is_empty = "allow"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

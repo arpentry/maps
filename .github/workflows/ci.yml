@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# It reads the tree and no secret, so it runs the same in a fork. It deploys nothing.
+
+# A newer push makes the run before it moot.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+  RUSTDOCFLAGS: -D warnings
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The toolchain `rust-toolchain.toml` pins, with the components and target it names.
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --all-features
+      - run: cargo test --workspace --all-features
+      # The docs link to the private items they explain, so they are built with them: a
+      # link that names nothing fails here.
+      - run: cargo doc --workspace --no-deps --all-features --document-private-items
+
+  # The Worker's runtime -- serving, admission, R2 -- exists only on wasm32,
+  # so the host build above never compiles it.
+  worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy -p arpentry-worker --target wasm32-unknown-unknown --all-targets
+      # As a Worker built on the crate takes it: without its entry point.
+      - run: cargo clippy -p arpentry-worker --target wasm32-unknown-unknown --no-default-features
+
+  # The workspace builds on the oldest compiler it declares, read from the root manifest so
+  # the version is written in one place. Named with `+`, since `rust-toolchain.toml` would
+  # otherwise choose the newest.
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: msrv
+        run: echo "version=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)" >> "$GITHUB_OUTPUT"
+      - run: rustup toolchain install ${{ steps.msrv.outputs.version }} --profile minimal
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo +${{ steps.msrv.outputs.version }} check --workspace --all-targets --all-features
+
+  # The three Workers as a deploy would upload them, and uploaded nowhere: the wasm packaged,
+  # the basemap's styles compiled, and each Wrangler configuration read.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run package

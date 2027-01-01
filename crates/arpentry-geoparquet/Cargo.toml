@@ -1,0 +1,28 @@
+[package]
+name = "arpentry-geoparquet"
+description = "A reader for GeoParquet files: the features of a Parquet table whose geometries are well-known binary"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The positioned-read capability the file is read through.
+arpentry-io.workspace = true
+# The bytes the Parquet reader asks its source for.
+bytes.workspace = true
+# The geometries a row decodes to.
+geo.workspace = true
+# The arrays the Parquet reader decodes a batch of rows into.
+arrow-array.workspace = true
+arrow-schema.workspace = true
+# The Parquet container: the footer, the pages, their codecs, and columns decoded from them.
+parquet.workspace = true
+# The `geo` metadata, which says which column holds the geometries and how.
+serde_json.workspace = true
+thiserror.workspace = true

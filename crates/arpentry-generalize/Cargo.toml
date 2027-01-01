@@ -1,0 +1,19 @@
+[package]
+name = "arpentry-generalize"
+description = "Geometry at a scale: simplifying, merging areas and lines, and placing labels"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Simplifying without crossings asks, of every candidate segment, what it runs into.
+arpentry-index.workspace = true
+geo.workspace = true
+# Areas that cannot reach one another are merged apart, on every core.
+rayon.workspace = true

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Routing</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
+<style>
+  html, body, #map { margin: 0; height: 100%; }
+  body { font: 14px/1.4 system-ui, sans-serif; }
+  #panel {
+    position: absolute; top: 12px; left: 12px; z-index: 1; max-width: 320px;
+    background: #fff; border-radius: 8px; padding: 12px 14px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+  }
+  #panel h1 { font-size: 15px; margin: 0 0 8px; }
+  #panel p { margin: 6px 0 0; color: #444; }
+  #panel .reads { font-size: 12px; color: #666; }
+  #profile { display: block; margin-top: 8px; width: 100%; height: 72px; }
+  #profile path.ground { fill: #dbeafe; stroke: #2563eb; stroke-width: 1.5; }
+  #profile text { font-size: 10px; fill: #666; }
+  label { margin-right: 10px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="panel">
+  <h1>Routing from the archive</h1>
+  <div id="profiles"></div>
+  <p id="hint">Click the map for the start, and again for the end. Drag either to move it.</p>
+  <p id="result"></p>
+  <svg id="profile" viewBox="0 0 300 72" preserveAspectRatio="none"></svg>
+  <p id="reads" class="reads"></p>
+</div>
+<script>
+const TILES = 'https://tiles.arpentry.com';
+const absolute = (value) => (typeof value === 'string' && value.startsWith('/') ? TILES + value : value);
+
+async function style() {
+  const themes = await (await fetch(TILES + '/themes.json')).json();
+  const style = await (await fetch(TILES + themes.light)).json();
+  style.sprite = absolute(style.sprite);
+  style.glyphs = absolute(style.glyphs);
+  for (const source of Object.values(style.sources)) {
+    if (source.url) source.url = absolute(source.url);
+  }
+  return style;
+}
+
+const profiles = PROFILES;
+let profile = profiles[0];
+const container = document.getElementById('profiles');
+for (const name of profiles) {
+  const label = document.createElement('label');
+  label.innerHTML = `<input type="radio" name="profile" value="${name}" ${name === profile ? 'checked' : ''}> ${name}`;
+  label.querySelector('input').addEventListener('change', () => { profile = name; route(); });
+  container.appendChild(label);
+}
+
+const map = new maplibregl.Map({ container: 'map', center: [8.23, 46.8], zoom: 7.5, style: { version: 8, sources: {}, layers: [] } });
+style().then((s) => map.setStyle(s)).catch(() => {});
+const ends = [];
+const empty = { type: 'FeatureCollection', features: [] };
+
+map.on('style.load', () => {
+  map.addSource('route', { type: 'geojson', data: empty });
+  map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 9 } });
+  map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#2563eb', 'line-width': 5 } });
+  route();
+});
+
+map.on('click', (event) => {
+  if (ends.length === 2) { ends.forEach((marker) => marker.remove()); ends.length = 0; }
+  const marker = new maplibregl.Marker({ draggable: true, color: ends.length ? '#dc2626' : '#16a34a' })
+    .setLngLat(event.lngLat).addTo(map);
+  marker.on('dragend', route);
+  ends.push(marker);
+  route();
+});
+
+const minutes = (ms) => {
+  const m = Math.round(ms / 60000);
+  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`;
+};
+
+function drawProfile(coordinates) {
+  const svg = document.getElementById('profile');
+  const heights = coordinates.filter((c) => c.length > 2);
+  if (heights.length < 2) { svg.innerHTML = ''; return; }
+  let along = 0;
+  const points = [[0, heights[0][2]]];
+  for (let i = 1; i < heights.length; i++) {
+    const [a, b] = [heights[i - 1], heights[i]];
+    const dx = (b[0] - a[0]) * Math.cos((a[1] * Math.PI) / 180) * 111195;
+    const dy = (b[1] - a[1]) * 111195;
+    along += Math.hypot(dx, dy);
+    points.push([along, b[2]]);
+  }
+  const low = Math.min(...points.map((p) => p[1]));
+  const high = Math.max(...points.map((p) => p[1]));
+  const x = (d) => (d / along) * 300;
+  const y = (h) => 64 - ((h - low) / Math.max(high - low, 1)) * 56;
+  const line = points.map(([d, h], i) => `${i ? 'L' : 'M'}${x(d).toFixed(1)},${y(h).toFixed(1)}`).join('');
+  svg.innerHTML = `<path class="ground" d="${line}L300,72L0,72Z"/>` +
+    `<text x="2" y="10">${Math.round(high)} m</text><text x="2" y="70">${Math.round(low)} m</text>`;
+}
+
+async function route() {
+  const source = map.getSource('route');
+  if (!source) return;
+  if (ends.length < 2) { source.setData(empty); document.getElementById('result').textContent = ''; drawProfile([]); return; }
+  const [from, to] = ends.map((marker) => marker.getLngLat());
+  const started = performance.now();
+  const response = await fetch(`/route?profile=${profile}&from=${from.lng},${from.lat}&to=${to.lng},${to.lat}`);
+  const elapsed = performance.now() - started;
+  if (!response.ok) {
+    source.setData(empty);
+    document.getElementById('result').textContent = await response.text();
+    document.getElementById('reads').textContent = '';
+    drawProfile([]);
+    return;
+  }
+  const feature = await response.json();
+  source.setData(feature);
+  const p = feature.properties;
+  document.getElementById('result').textContent =
+    `${(p.distance / 1000).toFixed(1)} km, ${minutes(p.time)} by ${p.profile}, ↑ ${p.ascent} m ↓ ${p.descent} m`;
+  drawProfile(feature.geometry.coordinates);
+  document.getElementById('reads').textContent =
+    `${p.rounds} rounds of reads in ${p.waves} waves, ${p.reads} reads, ${(p.bytes / 1024).toFixed(0)} KiB; answered in ${p.micros / 1000} ms, ${elapsed.toFixed(0)} ms in the browser`;
+}
+</script>
+</body>
+</html>

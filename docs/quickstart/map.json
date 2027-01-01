@@ -1,0 +1,40 @@
+{
+    "name": "Arpentry quickstart",
+    "center": [3, 2.5],
+    "zoom": 6,
+    "source": {
+        "url": "http://localhost:9000/tiles.json",
+        "tiles": ["http://localhost:9000/tiles/{z}/{x}/{y}.mvt"],
+        "bounds": [-180, -85, 180, 85],
+        "minzoom": 0,
+        "maxzoom": 10
+    },
+    "layers": [
+        {
+            "id": "background",
+            "type": "background",
+            "paint": {"background-color": "#f4f1ea"}
+        },
+        {
+            "id": "area",
+            "type": "fill",
+            "sourceLayer": "area",
+            "sourceQueries": [{"minzoom": 0, "maxzoom": 11, "from": "osm.areas"}],
+            "paint": {"fill-color": "#9cc48a", "fill-outline-color": "#4d7a3c"}
+        },
+        {
+            "id": "line",
+            "type": "line",
+            "sourceLayer": "line",
+            "sourceQueries": [{"minzoom": 0, "maxzoom": 11, "from": "osm.lines"}],
+            "paint": {"line-color": "#c2642d", "line-width": 3}
+        },
+        {
+            "id": "point",
+            "type": "circle",
+            "sourceLayer": "point",
+            "sourceQueries": [{"minzoom": 0, "maxzoom": 11, "from": "osm.points"}],
+            "paint": {"circle-color": "#2f5d8a", "circle-radius": 6}
+        }
+    ]
+}

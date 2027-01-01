@@ -1,0 +1,34 @@
+[package]
+name = "arpentry-pipeline"
+description = "The pipeline: recipes that derive collections, and the renderer that draws tiles from them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# What recipes read and write, and what tiles are drawn from.
+arpentry-collection.workspace = true
+# The geometry of a generalization chain: simplifying, merging, placing labels.
+arpentry-generalize.workspace = true
+# The in-memory R-tree a merged area finds the parts it was made of with.
+arpentry-index.workspace = true
+# The map document, its expressions, and the vector tile encoder.
+arpentry-maplibre.workspace = true
+# Relief archives are read, and exports are written, as PMTiles.
+arpentry-pmtiles.workspace = true
+geo.workspace = true
+# Features, tiles and recipes are independent of one another, so each runs on every core.
+rayon.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+# The archive read by awaiting is driven by tokio in its tests.
+tokio = { workspace = true, features = ["rt", "macros"] }

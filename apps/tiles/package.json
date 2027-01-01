@@ -1,0 +1,16 @@
+{
+    "name": "arpentry-tiles",
+    "version": "0.1.0",
+    "private": true,
+    "license": "Apache-2.0",
+    "description": "The map as it is drawn: its tiles off R2, from the arpentry-worker crate, and its styles, sprites and glyphs",
+    "type": "module",
+    "scripts": {
+        "build": "node scripts/style.mjs && node scripts/assets.mjs",
+        "dev": "wrangler dev --port 8787 --local-upstream localhost:8787",
+        "deploy": "wrangler deploy"
+    },
+    "devDependencies": {
+        "wrangler": "^4.143.0"
+    }
+}

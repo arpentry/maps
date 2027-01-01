@@ -1,0 +1,38 @@
+[package]
+name = "arpentry-relief"
+description = "Traces the relief of an archive of terrain tiles, the land or the sea floor, into an archive of vector tiles"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "arpentry-relief"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+arpentry-dem.workspace = true
+arpentry-pmtiles.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+# Contours are geometries, moved from the grid onto the tile.
+geo.workspace = true
+# What is traced off a grid has a vertex at every cell; a reader cannot see most of them.
+arpentry-generalize.workspace = true
+# The vector tiles the relief is written as.
+arpentry-maplibre.workspace = true
+# Tracing a tile is arithmetic over a grid, and every tile is independent of the others.
+rayon.workspace = true
+# The metadata of a tileset is JSON: the layers written, and the attribution carried over.
+serde_json.workspace = true
+
+[dev-dependencies]
+# The fixtures write terrain tiles in both formats an archive may hold.
+image-webp.workspace = true
+png.workspace = true
+tempfile.workspace = true

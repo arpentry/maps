@@ -1,0 +1,14 @@
+{
+    "name": "arpentry-routes",
+    "version": "0.1.0",
+    "private": true,
+    "license": "Apache-2.0",
+    "description": "How to get across the map: road routes off the routing archives on R2, from the arpentry-worker crate",
+    "scripts": {
+        "dev": "wrangler dev --port 8790 --local-upstream localhost:8790",
+        "deploy": "wrangler deploy"
+    },
+    "devDependencies": {
+        "wrangler": "^4.143.0"
+    }
+}

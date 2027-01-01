@@ -1,0 +1,12 @@
+# The compiler every build of this tree uses: a laptop's, CI's and a deploy's. Pinned, so a
+# Rust release changes nothing until it is chosen here -- a new clippy brings new lints, and
+# CI fails on any of them, which would hold every change behind it. To move up: change the
+# channel, run the checks in CLAUDE.md, and fix what the new lints find in the same commit.
+#
+# This is the newest compiler, not the oldest: that one is `rust-version` in `Cargo.toml`.
+[toolchain]
+channel = "1.99.0"
+components = ["rustfmt", "clippy"]
+# The Workers are wasm.
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"

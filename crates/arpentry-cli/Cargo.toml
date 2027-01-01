@@ -1,0 +1,64 @@
+[package]
+name = "arpentry-cli"
+description = "The `arpentry` command line: the commands of the pipeline, a tile server, and `run` for a map with recipes of its own"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# A library as well as a binary: a map with recipes of its own is its own program, and
+# hands them to `arpentry_cli::run`.
+[lib]
+name = "arpentry_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "arpentry"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+arpentry-pipeline.workspace = true
+arpentry-collection.workspace = true
+# The gazetteer: the entries a places collection holds, and the archive they are built into.
+arpentry-gazetteer.workspace = true
+arpentry-search.workspace = true
+# The items the places link to, out of the Wikidata and Commons dumps.
+arpentry-wikidata.workspace = true
+# The dumps are published gzipped, and read as they are.
+flate2 = { workspace = true, features = ["zlib-rs"] }
+# The items archive is read through an async reader; a file answers it at once, so a
+# runtime of one thread is all `item` needs.
+tokio = { workspace = true, features = ["rt"] }
+arpentry-import.workspace = true
+# Routing archives: built from a PBF file, and asked for routes.
+arpentry-routing = { workspace = true, features = ["build"] }
+# Tours for a fleet, planned over the routing archives.
+arpentry-vrp = { workspace = true, features = ["routing"] }
+# Circuits that cover a region's roads, over the routing archives.
+arpentry-postman.workspace = true
+# The ground a routing graph is laid on.
+arpentry-dem.workspace = true
+# The map document the derive, serve, export and compile commands read.
+arpentry-maplibre.workspace = true
+# A document written as JavaScript modules is evaluated into its JSON.
+arpentry-script.workspace = true
+# Exports are written as PMTiles.
+arpentry-pmtiles.workspace = true
+# A shapefile is opened from its path, companions and all, before it is imported.
+arpentry-shapefile.workspace = true
+# So is a GeoParquet file.
+arpentry-geoparquet.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tiny_http.workspace = true
+percent-encoding.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

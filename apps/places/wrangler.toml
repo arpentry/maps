@@ -1,0 +1,41 @@
+# What is on the map: the gazetteer it is searched through, what Wikidata says of the items its
+# places link to, and roughly where the reader is -- from the `arpentry-worker` crate compiled
+# to wasm, deployed here a second time beside `apps/tiles`; `SERVICE` below says which this is.
+# Its source stays under `crates/` with the rest of the Rust; only what is deployed lives here.
+#
+# Nothing here is a file: every path is a route of the Worker's, or a 404.
+
+name = "maps-places"
+main = "../../crates/arpentry-worker/build/worker/shim.mjs"
+compatibility_date = "2026-09-15"
+# At `maps-places.<your subdomain>.workers.dev`, until `[[routes]]` names a host of yours
+# (`docs/deploying.md`).
+workers_dev = true
+
+[build]
+# The wasm; on a build machine `package.sh` installs what it needs first.
+command = "../../crates/arpentry-worker/package.sh"
+
+# The bucket `apps/tiles` binds too; see there.
+[[r2_buckets]]
+binding = "ARCHIVE"
+bucket_name = "maps"
+
+[vars]
+SERVICE = "places"
+# Whether a request needs an API key, as `?key=`: `off`, not read; `report`, checked and
+# answered all the same, with a warning logged for each request that would be refused; or
+# `enforce`, refused. The last two read what each key grants from a KV namespace bound as
+# `KEYS`, and let the page at `PAGE_ORIGIN` in without one (`docs/api-keys.md`).
+API_KEYS = "off"
+# The gazetteer the map is searched by name through, written by `arpentry index`. Remove
+# this line and /search.json answers with a 503: a map that cannot be searched.
+SEARCH_KEY = "map.gazetteer"
+# What Wikidata says of the items the places link to, written by `arpentry wikidata`: the
+# card's picture, description and dates. Remove this line and a card shows what the
+# gazetteer says and nothing more; /items.json answers with a 503.
+ITEMS_KEY = "map.items"
+# Where Wikipedia and Wikimedia Commons, which articles and pictures are fetched from, can
+# reach whoever runs this: a page's URL or a mail address. Without it they are told the host
+# this Worker answers at.
+# CONTACT = "https://example.com"

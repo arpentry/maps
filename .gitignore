@@ -1,0 +1,34 @@
+/target
+**/*.rs.bk
+*.pdb
+.DS_Store
+
+# Reference checkouts for porting; never committed.
+/reference/
+
+# The data directory a pipeline run reads and writes: imported collections, the
+# collections recipes derive from them, the relief archives beside them, and the archives
+# an export writes. Gigabytes, and all of it made from source data held elsewhere.
+/data/
+# The basemap's document names its relief as `data/...`, relative to itself, so a run from
+# this tree finds the data directory through a link beside the document.
+/crates/arpentry-basemap/data
+*.pmtiles
+
+# What worker-build writes beside the Worker crate.
+/crates/arpentry-worker/build/
+# Wrangler keeps its local R2 and cache state beside the Worker crate, and Miniflare its
+# scratch state under node_modules.
+/crates/arpentry-worker/.wrangler/
+/crates/arpentry-worker/node_modules/
+
+# What the tiles' build writes: a style per theme compiled from the basemap document, and the
+# sprites and glyphs copied from `crates/arpentry-basemap/map/assets`.
+/apps/tiles/dist/
+
+# The npm workspaces install into one `node_modules` at the root.
+node_modules/
+# Wrangler's local state beside each Worker's configuration: R2, KV, the cache.
+/apps/*/.wrangler/
+# The secrets `wrangler dev` reads: the public key readers' tokens are verified with.
+/apps/*/.dev.vars

@@ -1,0 +1,95 @@
+Arpentry Maps
+Copyright 2026 Bertil Chapuis and the Arpentry contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+-----------------------------------------------------------------------
+
+Ported from Baremaps
+
+This product includes code and data ported or copied from Baremaps
+(https://github.com/baremaps/baremaps), licensed under the Apache License,
+Version 2.0:
+
+Baremaps
+Copyright 2020-2026 The Baremaps contributors.
+
+Portions of Baremaps were developed while the project was part of the
+Apache Incubator and are Copyright 2022-2025 The Apache Software Foundation,
+licensed under the Apache License, Version 2.0.
+
+docs/porting.md says which crates, and the files that still follow one of
+Baremaps name it.
+
+Ported from other projects
+
+The topology preserving simplifier is ported from the JTS Topology Suite
+(https://github.com/locationtech/jts), taken under the Eclipse Distribution
+License 1.0, and the R-tree from rtree.c, by Joshua J Baker
+(https://github.com/tidwall/rtree.c), under the MIT License.
+
+-----------------------------------------------------------------------
+
+Inspiration
+
+The rest was written for this project. It owes ideas to the projects and the
+papers below, and we thank their authors. None of them endorses this one.
+
+  Geometry and indexes
+    GEOS, for the limit past which a mitred corner is cut.
+      https://libgeos.org
+    Flatbush, by Vladimir Agafonkin, for a tree packed into one array.
+      https://github.com/mourner/flatbush
+
+  OpenStreetMap
+    OSM-binary, by Scott A. Crosby, which defines the PBF format.
+      https://github.com/openstreetmap/OSM-binary
+    pyosmium, by Sarah Hoffmann, for finding a replication state by its date
+      in few requests.
+      https://github.com/osmcode/pyosmium
+    OpenStreetMap Carto, for what a map of OpenStreetMap draws, in which
+      symbols and colours.
+      https://github.com/gravitystorm/openstreetmap-carto
+    Apple Maps, for the manner of the day theme: pale roads, quiet land.
+
+  Tiles and labels
+    PMTiles and go-pmtiles, by Protomaps, for the archive format and for
+      fitting its root in one request.
+      https://github.com/protomaps/PMTiles
+    Planetiler, by Michael Barry, for thinning labels on a grid.
+      https://github.com/onthegomap/planetiler
+
+  Search
+    Nominatim, for reading the parts of an address as evidence.
+      https://github.com/osm-search/Nominatim
+    Carmen, by Mapbox, for stacking the matches of a phrase.
+      https://github.com/mapbox/carmen
+
+  Routes
+    GraphHopper, for how a road graph is cut and stored, and for most of the
+      default speeds of a car and a bicycle.
+      https://github.com/graphhopper/graphhopper
+    OSRM, for the access tags that close a way.
+      https://github.com/Project-OSRM/osrm-backend
+    R. Geisberger and others, for contraction hierarchies; J. Dibbelt,
+      B. Strasser and D. Wagner, for customizable ones; L. Gottesbueren and
+      others, for InertialFlowCutter. docs/routing.md lists the papers.
+
+  Tours
+    jsprit, for answering every vehicle routing problem with one model and one
+      search.
+      https://github.com/graphhopper/jsprit
+    G. Schrimpf, J. Schneider, H. Stamm-Wilbrandt and G. Dueck, for ruin and
+      recreate; G. Dueck, for record-to-record travel; J. Christiaens and
+      G. Vanden Berghe, for slack induction by string removals.
+    M. M. Solomon; N. Christofides, A. Mingozzi and P. Toth; H. Li and A. Lim,
+      for the benchmarks ours are made after.
+
+  Colour
+    G. M. Machado, M. M. Oliveira and L. A. F. Fernandes, for the model of
+      colour vision deficiency and its published matrices.
+
+-----------------------------------------------------------------------
+
+Other works under other licences are included. THIRD_PARTY_LICENSES.md lists
+them, says where each is, and where the text of its licence is.

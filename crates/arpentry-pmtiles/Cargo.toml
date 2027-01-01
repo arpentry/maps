@@ -1,0 +1,42 @@
+[package]
+name = "arpentry-pmtiles"
+description = "Reads and writes PMTiles archives: a tileset in one file, addressed by range reads"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = []
+# The two codecs the specification reserves beyond gzip. Each brings a native library,
+# so they are opt-in; an archive that uses one is refused, not misread, without them.
+brotli = ["dep:brotli"]
+zstd = ["dep:zstd"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# An archive is addressed by offset, so the reader is stated over a positioned read.
+arpentry-io.workspace = true
+# The zlib-rs backend compresses tiles about a tenth faster than the default one, end to
+# end over an export of Switzerland at every zoom band, for archives within half a percent
+# of the same size (September 2026, 10-core Mac). Features unify, so the OSM reader
+# decompresses with it too.
+flate2 = { workspace = true, features = ["zlib-rs"] }
+thiserror.workspace = true
+# The writer stores repeated tile contents once, and finds a repeat by its 128-bit hash.
+xxhash-rust.workspace = true
+# Tiles are staged in a temporary file until the header can be written, and the archive
+# is assembled in another and renamed into place, so a reader never sees half of one.
+tempfile.workspace = true
+brotli = { version = "8", optional = true }
+zstd = { version = "0.13", optional = true }
+
+[dev-dependencies]
+# The async reader is driven by tokio in its tests, reads a file through Blocking, and
+# shows an archive on a server in its documentation.
+arpentry-io = { workspace = true, features = ["http"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }

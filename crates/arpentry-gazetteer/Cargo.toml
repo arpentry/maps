@@ -1,0 +1,38 @@
+[package]
+name = "arpentry-gazetteer"
+description = "Turns the named features of a map, from OpenStreetMap or Overture Maps, into the entries a gazetteer is built from"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# The collection the recipes read and write, and the features they read it as.
+arpentry-collection.workspace = true
+# One point stands for a feature however it was drawn: a node, a street, or a lake.
+arpentry-generalize.workspace = true
+# The names of the three collections an OpenStreetMap import writes.
+arpentry-import.workspace = true
+# The recipe shapes.
+arpentry-pipeline.workspace = true
+# The merge reads what it keys every candidate by on every core.
+rayon.workspace = true
+# The entry a gazetteer is built from, and the one normalizer both sides key names with.
+arpentry-search.workspace = true
+# The municipality a candidate stands in is the boundary that contains its point.
+geo.workspace = true
+# The grammar of `opening_hours`, which is a language of its own; this parses it as
+# OpenStreetMap's wiki specifies it.
+opening-hours-syntax.workspace = true
+# A Wikipedia article pasted as its address escapes what is not ASCII.
+percent-encoding.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+# The query set is a program, and the reader it drives awaits.
+tokio = { workspace = true, features = ["rt", "macros"] }

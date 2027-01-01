@@ -1,0 +1,39 @@
+[package]
+name = "arpentry-basemap"
+description = "The recipes and the document of a general-purpose basemap, drawn from OpenStreetMap or from Overture Maps"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "arpentry-basemap"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+arpentry-pipeline.workspace = true
+arpentry-cli.workspace = true
+arpentry-collection.workspace = true
+# The recipes that build the collection the map is searched by name through.
+arpentry-gazetteer.workspace = true
+# Label points, and the area a building's zone is chosen by.
+arpentry-generalize.workspace = true
+# The subject keys the import marks the ways of a multipolygon with.
+arpentry-import.workspace = true
+# The ocean is cut into pieces as a tile cuts what it draws.
+arpentry-maplibre.workspace = true
+geo.workspace = true
+# The pieces of the ocean are cut, united and simplified tile by tile, on every core.
+rayon.workspace = true
+
+[dev-dependencies]
+# The document is a tree of JavaScript modules, evaluated here as the program evaluates it.
+arpentry-script.workspace = true
+# The evaluated map, read as JSON rather than as a type to compare one theme against another.
+serde_json.workspace = true
+tempfile.workspace = true

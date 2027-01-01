@@ -1,0 +1,25 @@
+[package]
+name = "arpentry-maplibre"
+description = "The MapLibre formats: vector tiles, style expressions, styles and tilesets, and the map document they are derived from"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Features carry geometries, and a tile is cut out of them: boolean ops clip to the tile.
+geo.workspace = true
+# Styles, tilesets and the map document are JSON.
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+# Tiles written by the reference implementation are read out of an archive and
+# round-tripped through the decoder and the encoder.
+arpentry-pmtiles.workspace = true

@@ -1,0 +1,40 @@
+/**
+ Licensed under the Apache License, Version 2.0
+ (the "License"); you may not use this file except in compliance with
+ the License.  You may obtain a copy of the License at
+
+ http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+ **/
+import theme from "../../theme.js";
+
+export default {
+    id: 'highway_pedestrian_area',
+    sourceLayer: 'highway',
+    type: 'fill',
+    filter: [
+        'all',
+        // Polygons only. A fill given a line triangulates it all the same: an outline whole
+        // in its tile fills as the square it encloses, and one the tile has cut open is closed
+        // by a chord straight across whatever lies beside it.
+        ['==', ['geometry-type'], 'Polygon'],
+        [
+            'any',
+            ['==', ['get', 'highway'], 'pedestrian'],
+            ['==', ['get', 'highway'], 'path'],
+            ['==', ['get', 'highway'], 'sidewalk'],
+            ['==', ['get', 'highway'], 'crossing'],
+            ['==', ['get', 'highway'], 'steps'],
+            ['==', ['get', 'highway'], 'footway'],
+        ],
+    ],
+    paint: {
+        'fill-antialias': false,
+        'fill-color': theme.pedestrianAreaFillColor,
+    },
+}

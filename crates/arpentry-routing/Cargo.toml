@@ -1,0 +1,55 @@
+[package]
+name = "arpentry-routing"
+description = "Road routing over a customizable contraction hierarchy, built into an archive read by range requests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = ["build"]
+# Everything that turns a PBF file or Overture's segments into an archive: the imports, the
+# order, the hierarchy and the writer. The reader needs none of it, and neither does a Worker.
+build = [
+    "dep:arpentry-dem",
+    "dep:arpentry-geoparquet",
+    "dep:geo",
+    "dep:arpentry-osm",
+    "dep:arpentry-pmtiles",
+    "dep:rayon",
+    "dep:tempfile",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The archive is addressed by offset, so the reader is stated over a positioned read, and
+# the same reader serves a file, a byte slice in a test and an R2 range get in a worker.
+arpentry-io.workspace = true
+# A block is read in place: its inflated words are viewed as the columns they hold.
+bytemuck = { workspace = true, features = ["derive"] }
+# Every block is deflated; a block is decoded whole, so one codec per block is enough.
+flate2 = { workspace = true, features = ["zlib-rs"] }
+# The blocks of one round are read at once, whatever runtime awaits them.
+futures-util.workspace = true
+thiserror.workspace = true
+# A route is answered as a GeoJSON feature, by the command line and the Worker alike.
+serde_json.workspace = true
+arpentry-osm = { workspace = true, features = ["rayon"], optional = true }
+# Overture's segments are GeoParquet files, and a segment's line a geometry of `geo`.
+arpentry-geoparquet = { workspace = true, optional = true }
+geo = { workspace = true, optional = true }
+# The ground a graph is laid on: elevation from an archive of terrain tiles.
+arpentry-dem = { workspace = true, optional = true }
+arpentry-pmtiles = { workspace = true, optional = true }
+rayon = { workspace = true, optional = true }
+# An archive is written beside its destination and renamed into place, so a reader sees the
+# whole of it or none of it.
+tempfile = { workspace = true, optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt", "macros"] }

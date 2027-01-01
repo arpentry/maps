@@ -1,0 +1,47 @@
+[package]
+name = "arpentry-osm"
+description = "Readers for the OpenStreetMap PBF, XML and replication formats"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = []
+# An opt-in parallel driver over the blob index. The crate needs no thread pool of its own --
+# blobs are Send and decoding is pure -- so this is a convenience, not the mechanism.
+rayon = ["dep:rayon"]
+# Swaps flate2's decompressor for the zlib-rs one. Worth about 10% of a read once the
+# protobuf parse is out of the way -- decode of a 331 MiB extract went from 0.277s to 0.244s
+# on an M1 Max -- for one more dependency. Off by default; measure before turning it on.
+zlib-rs = ["flate2/zlib-rs"]
+
+[[example]]
+name = "count"
+required-features = ["rayon"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# The positioned-read capability the PBF reader is stated over.
+arpentry-io.workspace = true
+# Blob payloads are raw or zlib-deflated.
+flate2.workspace = true
+# The osm and osc formats. Pull parsing keeps a planet-sized file streaming.
+quick-xml = "0.42"
+# OSM timestamps are UTC instants; the formats spell them as RFC 3339 (XML, state
+# files) or as an epoch offset scaled by a per-block granularity (PBF).
+time = { version = "0.3", features = ["parsing", "formatting", "macros"] }
+thiserror.workspace = true
+# Geometry types and the algorithms the builders lean on: boolean ops to combine
+# rings, containment to assign holes.
+geo.workspace = true
+rayon = { workspace = true, optional = true }
+
+[dev-dependencies]
+# The grid fixtures state their expected geometries as WKT.
+serde_json.workspace = true
+wkt.workspace = true

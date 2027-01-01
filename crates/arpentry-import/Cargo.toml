@@ -1,0 +1,44 @@
+[package]
+name = "arpentry-import"
+description = "Importers: files in some format, written as collections"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# What every importer writes.
+arpentry-collection.workspace = true
+# The GeoTIFF reader, and the tracer of the areas a raster reaches a level over.
+arpentry-dem.workspace = true
+# The repair every assembled area goes through before it is stored, and the simplification
+# of a traced outline.
+arpentry-generalize.workspace = true
+# The GeoParquet reader.
+arpentry-geoparquet.workspace = true
+# The positioned-read capability the shapefile reader is stated over.
+arpentry-io.workspace = true
+# The OpenStreetMap reader, and the builder that assembles multipolygons.
+arpentry-osm.workspace = true
+# The shapefile reader.
+arpentry-shapefile.workspace = true
+# Node locations and way references outgrow memory on a planet, so they are mapped files.
+arpentry-store.workspace = true
+geo.workspace = true
+# The blocks of a PBF file decode independently, on every core.
+rayon.workspace = true
+# The mapped files of an import live in a scratch directory inside the data directory.
+tempfile.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+# The raster tests write the GeoTIFFs they read.
+tiff.workspace = true
+# The osm-testdata cases state their expectations in JSON and WKT.
+serde_json.workspace = true
+wkt.workspace = true

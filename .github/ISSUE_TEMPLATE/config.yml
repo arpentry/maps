@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Vulnerability
+    url: https://github.com/arpentry/maps/security/advisories/new
+    about: Report it in private, not in an issue.

@@ -1,0 +1,14 @@
+{
+    "name": "arpentry-places",
+    "version": "0.1.0",
+    "private": true,
+    "license": "Apache-2.0",
+    "description": "What is on the map: search, Wikidata items and what is written from them, from the arpentry-worker crate",
+    "scripts": {
+        "dev": "wrangler dev --port 8788 --local-upstream localhost:8788",
+        "deploy": "wrangler deploy"
+    },
+    "devDependencies": {
+        "wrangler": "^4.143.0"
+    }
+}

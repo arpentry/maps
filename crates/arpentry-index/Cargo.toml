@@ -1,0 +1,16 @@
+[package]
+name = "arpentry-index"
+description = "Spatial indexes over rectangles"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# So that a rectangle is its bytes, and an index can be written to a file as it stands.
+bytemuck = { workspace = true, features = ["derive"] }

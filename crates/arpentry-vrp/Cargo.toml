@@ -1,0 +1,28 @@
+[package]
+name = "arpentry-vrp"
+description = "Vehicle routing: tours for a fleet over a matrix of travel times, by ruin and recreate"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Tours over roads: the times between a request's locations answered by a routing archive.
+# The solver itself needs no roads, only a matrix.
+routing = ["dep:arpentry-routing", "dep:arpentry-io"]
+
+[lints]
+workspace = true
+
+[dependencies]
+# A problem is asked, and its solution answered, as JSON: by the command line and the
+# Worker alike.
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+# The roads, for the `routing` feature: the reader alone, which builds for wasm, over any
+# positioned read.
+arpentry-routing = { workspace = true, optional = true }
+arpentry-io = { workspace = true, optional = true }

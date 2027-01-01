@@ -1,0 +1,26 @@
+[package]
+name = "arpentry-io"
+description = "The capability a positioned reader is stated over, so that a file, a slice and a range client read the same way"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = []
+# `Blocking`, which answers an async read by running a sync one on tokio's blocking pool.
+tokio = ["dep:tokio"]
+# `Http`, an archive named by URL and read with range requests.
+http = ["tokio", "dep:reqwest"]
+
+[lints]
+workspace = true
+
+[dependencies]
+tokio = { workspace = true, optional = true, features = ["rt"] }
+reqwest = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "net", "io-util"] }
