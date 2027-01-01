@@ -18,6 +18,8 @@ arpentry-collection.workspace = true
 arpentry-generalize.workspace = true
 # The names of the three collections an OpenStreetMap import writes.
 arpentry-import.workspace = true
+# What lies around a landmark, which every entry is asked.
+arpentry-index.workspace = true
 # The recipe shapes.
 arpentry-pipeline.workspace = true
 # The merge reads what it keys every candidate by on every core.

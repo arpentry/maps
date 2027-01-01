@@ -387,6 +387,11 @@ impl Directory {
         found.map(|at| self.slots[at])
     }
 
+    /// Every shard, in key order: the most prominent tier first.
+    pub(crate) fn slots(&self) -> &[Slot] {
+        &self.slots
+    }
+
     /// How many shards the archive holds.
     pub(crate) fn len(&self) -> usize {
         self.slots.len()
@@ -488,6 +493,11 @@ impl Shelves {
         Ok(Self { shelves })
     }
 
+    /// Every shard with the first key it holds, in key order.
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &(String, std::ops::Range<u64>)> {
+        self.shelves.iter()
+    }
+
     /// How many shards the index holds.
     pub(crate) fn len(&self) -> usize {
         self.shelves.len()
@@ -553,6 +563,47 @@ impl Header {
             places: end..places,
             words: places..words,
             entries: at(24..32),
+        })
+    }
+}
+
+/// The three directories of an archive, which lie end to end and are read in one go.
+#[derive(Debug)]
+pub(crate) struct Directories {
+    pub(crate) shards: Directory,
+    pub(crate) places: Shelves,
+    pub(crate) words: Shelves,
+}
+
+impl Directories {
+    /// The bytes of the archive they lie in, of an archive of `length` bytes.
+    pub(crate) fn stored(header: &Header, length: u64) -> Result<std::ops::Range<u64>> {
+        let stored = header.directory.start..header.words.end;
+        // Asked before any memory is: where they lie is only what the head says.
+        if stored.end > length {
+            return Err(Error::Malformed {
+                detail: "directories past the archive's end".to_owned(),
+            });
+        }
+        Ok(stored)
+    }
+
+    /// The directories, from the bytes that lie where [`stored`](Self::stored) said.
+    pub(crate) fn decode(header: &Header, bytes: &[u8]) -> Result<Self> {
+        let start = header.directory.start;
+        let section = |range: &std::ops::Range<u64>| -> Result<&[u8]> {
+            let at = |offset: u64| usize::try_from(offset.checked_sub(start)?).ok();
+            at(range.start)
+                .zip(at(range.end))
+                .and_then(|(from, to)| bytes.get(from..to))
+                .ok_or_else(|| Error::Malformed {
+                    detail: "a directory that lies outside the directories".to_owned(),
+                })
+        };
+        Ok(Self {
+            shards: Directory::decode(section(&header.directory)?, start)?,
+            places: Shelves::decode(section(&header.places)?, start)?,
+            words: Shelves::decode(section(&header.words)?, start)?,
         })
     }
 }

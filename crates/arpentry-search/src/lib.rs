@@ -4,7 +4,8 @@
 //! range request, so that a reader typing into a search box is answered from the same shape
 //! of thing the tiles are served from: a file in a bucket, no process, nothing to purge.
 //!
-//! - [`build`] writes the archive from the entries a pipeline hands it.
+//! - [`build`] writes the archive from the entries a pipeline hands it, [`entries`] reads
+//!   them back, and [`rebuild`] writes an archive again with other landmarks.
 //! - [`Index`] opens one over any [`arpentry_io::AsyncReadAt`] and answers a [`Query`], or
 //!   says what is nearest a point: [`Index::nearest`], for a reader who clicks the map.
 //!
@@ -130,6 +131,7 @@ mod query;
 mod rank;
 mod reading;
 mod shard;
+mod whole;
 
 /// The width of the world in Web Mercator metres, which is also its height.
 ///
@@ -141,7 +143,7 @@ pub(crate) const WORLD: f64 = 40_075_016.686;
 pub use arpentry_index::Rect;
 pub use arpentry_io::{AsyncReadAt, ReadAt};
 
-pub use builder::{Summary, build};
+pub use builder::{Summary, build, rebuild};
 pub use details::{Access, Address, Article, Category, Details, Identifiers, Reservation};
 pub use entry::{Entry, Kind};
 pub use error::{Error, Result};
@@ -150,3 +152,4 @@ pub use index::Index;
 pub use normalize::normalize;
 pub use query::{Answer, Query, Viewport};
 pub use rank::{Match, Weights};
+pub use whole::entries;

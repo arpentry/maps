@@ -6,6 +6,7 @@
 
 use arpentry_search::{
     Category, Details, Entry, Hours, Identifiers, Index, Kind, Query, Rect, Viewport, build,
+    rebuild,
 };
 
 /// Web Mercator metres, near enough for a test that only compares distances.
@@ -1165,6 +1166,69 @@ async fn a_landmark_answers_to_its_name_and_not_to_a_word_of_it() {
     }
     let found = answers(&bytes, "postal un", ZURICH, 12).await;
     assert_eq!(found.first().unwrap(), "Weltverein, Lausanne");
+}
+
+#[tokio::test]
+async fn an_archive_written_again_with_landmarks_is_the_one_built_with_them() {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let at = |name: &str| directory.path().join(name);
+    // Enough streets that the shards cut in space are several, and a place with two names.
+    let mut entries = swiss();
+    entries.extend(streets_at_zurich());
+    let union =
+        |names: &[&str], prominence| entry(names, LAUSANNE, Kind::Poi, prominence, "Lausanne");
+    entries.push(union(&["Weltverein"], POI));
+    let known = |name: &str| vec![union(&["Weltverein", name], CITY)];
+
+    build(entries.clone(), known("Postal Union"), &at("built")).expect("a gazetteer");
+    build(entries.clone(), known("Old Name"), &at("before")).expect("a gazetteer");
+    let read = arpentry_search::entries(&at("before")).expect("an archive");
+    // What it was built from, and not the landmark it was given.
+    let said = |entry: &Entry| {
+        (
+            entry.names.clone(),
+            entry.prominence,
+            entry.locality.clone(),
+        )
+    };
+    let mut read: Vec<_> = read.map(|entry| said(&entry.expect("an entry"))).collect();
+    let mut given: Vec<_> = entries.iter().map(said).collect();
+    read.sort();
+    given.sort();
+    assert!(read == given, "{} entries of {}", read.len(), given.len());
+    let summary = rebuild(&at("before"), known("Postal Union"), &at("after")).expect("rewritten");
+    assert_eq!(summary.entries, entries.len() as u64);
+
+    let bytes = |name| std::fs::read(at(name)).expect("the gazetteer's bytes");
+    let (built, after) = (bytes("built"), bytes("after"));
+    for typed in [
+        "postal union",
+        "old name",
+        "lausanne",
+        "genf",
+        "dieci lausanne",
+        "hauptstr",
+        "dorfstrasse",
+        "vevey",
+        "weltverein",
+        "dieci",
+    ] {
+        for from in [ZURICH, TOKYO, LAUSANNE] {
+            assert_eq!(
+                answers(&after, typed, from, 12).await,
+                answers(&built, typed, from, 12).await,
+                "{typed}"
+            );
+        }
+    }
+    let found = answers(&after, "postal union", TOKYO, 12).await;
+    assert_eq!(
+        found
+            .iter()
+            .filter(|name| **name == "Weltverein, Lausanne")
+            .count(),
+        1
+    );
 }
 
 #[tokio::test]

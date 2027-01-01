@@ -42,10 +42,11 @@ pub struct Entry {
 const PLACE_HORIZON: u8 = 13;
 
 impl Entry {
-    /// Whether a reader could name this as where they mean: a settlement or a boundary, a
-    /// village or larger. These are what the places index holds.
-    pub(crate) fn is_place(&self) -> bool {
-        matches!(self.kind, Kind::Place | Kind::Administrative) && self.prominence <= PLACE_HORIZON
+    /// Whether a reader anywhere can name this as where they mean: a settlement or a
+    /// boundary, a village or larger.
+    #[must_use]
+    pub fn is_place(&self) -> bool {
+        is_place(self.kind, self.prominence)
     }
 
     /// What tells this entry from every other one, whichever shard it was read out of.
@@ -84,6 +85,12 @@ pub enum Kind {
     Administrative = 4,
     /// Everything else that carries a name.
     Other = 5,
+}
+
+/// Whether a reader could name an entry of this kind and prominence as where they mean: a
+/// settlement or a boundary, a village or larger. These are what the places index holds.
+pub(crate) fn is_place(kind: Kind, prominence: u8) -> bool {
+    matches!(kind, Kind::Place | Kind::Administrative) && prominence <= PLACE_HORIZON
 }
 
 impl Kind {

@@ -18,17 +18,21 @@
 //! 81 MB for the same region, at the cost of a file of 73 bytes an entry and a read for
 //! every record. Not worth its failure paths while the records fit.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::borrow::Cow;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt;
 use std::io::{Seek, SeekFrom, Write};
 use std::ops::Range;
 use std::path::Path;
 
+use tempfile::NamedTempFile;
+
 use crate::archive::{Directory, Header, MAX_DEPTH, Node, Shelves, Slot, TIER_COUNT, tier_of};
-use crate::entry::Entry;
+use crate::entry::{Entry, is_place};
 use crate::error::{Error, Result};
 use crate::normalize::{normalize, tokens};
 use crate::shard;
+use crate::whole::Whole;
 
 /// How many entries a shard holds before it is cut in four.
 ///
@@ -50,7 +54,7 @@ const WORDS: usize = 100_000;
 /// What a build produced.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Summary {
-    pub entries: usize,
+    pub entries: u64,
     pub shards: usize,
     pub bytes: u64,
 }
@@ -85,7 +89,7 @@ pub fn build(
     let mut records = Records::default();
     let mut tiers: Vec<Vec<Held>> = vec![Vec::new(); TIER_COUNT as usize];
     let mut places = Vec::new();
-    let mut count = 0;
+    let mut count: u64 = 0;
     for entry in entries {
         if entry.names.iter().all(|name| name.trim().is_empty()) {
             // A thing with no name is not a thing with a name in a place.
@@ -96,21 +100,19 @@ pub fn build(
             prominence: entry.prominence,
             record: records.push(&entry),
         };
-        if entry.is_place() {
-            places.push(held);
+        if is_place(entry.kind, entry.prominence) {
+            places.push(held.named());
         }
         tiers[tier_of(entry.prominence) as usize].push(held);
         count += 1;
     }
-    places.extend(landmarks.into_iter().map(|landmark| Held {
-        along: along(landmark.point),
+    places.extend(landmarks.into_iter().map(|landmark| Named {
         prominence: landmark.prominence,
         record: records.push(&landmark),
+        is_landmark: true,
     }));
 
-    let directory = path.parent().unwrap_or(Path::new("."));
-    std::fs::create_dir_all(directory)?;
-    let mut file = tempfile::NamedTempFile::new_in(directory)?;
+    let mut file = beside(path)?;
 
     // The head is written last, once the directory's place is known, so its room is kept.
     let mut at = crate::archive::HEADER as u64;
@@ -148,17 +150,7 @@ pub fn build(
     }
     file_in_key_order(&mut slots, &mut occurs);
 
-    let mut places_shelves = Vec::new();
-    for (first, mut shelf) in shelve(&places, &records) {
-        // The order they came in, for those of one prominence.
-        shelf.sort_unstable_by_key(|held| (held.prominence, held.record));
-        let shard: Vec<&[u8]> = shelf.iter().map(|held| records.get(held.record)).collect();
-        let bytes = shard::write(&shard)?;
-        file.write_all(&bytes)?;
-        let length = bytes.len() as u64;
-        places_shelves.push((first, at..at + length));
-        at += length;
-    }
+    let places_shelves = write_places(&mut file, &mut at, &places, &records)?;
 
     let mut words_shelves = Vec::new();
     for (first, words) in shelve_words(occurs) {
@@ -169,12 +161,155 @@ pub fn build(
         at += length;
     }
 
-    let shards = slots.len() + places_shelves.len() + words_shelves.len();
+    finish(
+        file,
+        path,
+        at,
+        count,
+        slots,
+        &places_shelves,
+        &words_shelves,
+    )
+}
+
+/// Writes the gazetteer at `archive` again, to `path`, with these for its landmarks.
+///
+/// The archive [`build`] would write of the same entries and of `landmarks`, without the
+/// entries: a landmark is in the places cut by name and nowhere else, so the rest is copied
+/// as it lies. What the archive had for landmarks goes, unless it is a place itself. For
+/// landmarks learnt or judged anew, where building again takes the whole map's entries.
+///
+/// The archive has to be of the format written today, since its records are kept.
+pub fn rebuild(
+    archive: &Path,
+    landmarks: impl IntoIterator<Item = Entry>,
+    path: &Path,
+) -> Result<Summary> {
+    let whole = Whole::open(archive)?;
+    let mut records = Records::default();
+    let mut places = Vec::new();
+    // A place known by several names is in several shards, and is one.
+    let mut seen = HashSet::new();
+    for (_, stored) in whole.directories.places.iter() {
+        let shard = whole.shard(stored)?;
+        for head in shard.heads() {
+            if is_place(head.kind, head.prominence) && seen.insert(head.record.to_vec()) {
+                places.push(Named {
+                    prominence: head.prominence,
+                    record: records.keep(|block| block.extend_from_slice(head.record)),
+                    is_landmark: false,
+                });
+            }
+        }
+    }
+    drop(seen);
+    places.extend(landmarks.into_iter().map(|landmark| Named {
+        prominence: landmark.prominence,
+        record: records.push(&landmark),
+        is_landmark: true,
+    }));
+
+    let mut file = beside(path)?;
+    // The shards cut in space stay where they are, so the directory of them does too, and
+    // with it the words, which name shards by their place in the directory.
+    let slots = whole.directories.shards.slots().to_vec();
+    let mut at = slots
+        .iter()
+        .map(|slot| slot.stored().end)
+        .max()
+        .unwrap_or(crate::archive::HEADER as u64);
+    whole.copy(0..at, &mut file)?;
+    let places_shelves = write_places(&mut file, &mut at, &places, &records)?;
+    let mut words_shelves = Vec::new();
+    for (first, stored) in whole.directories.words.iter() {
+        whole.copy(stored.clone(), &mut file)?;
+        let length = stored.end - stored.start;
+        words_shelves.push((first.clone(), at..at + length));
+        at += length;
+    }
+    finish(
+        file,
+        path,
+        at,
+        whole.entries,
+        slots,
+        &places_shelves,
+        &words_shelves,
+    )
+}
+
+/// A file beside `path`, to be renamed to it once whole.
+fn beside(path: &Path) -> Result<NamedTempFile> {
+    let directory = path.parent().unwrap_or(Path::new("."));
+    std::fs::create_dir_all(directory)?;
+    Ok(NamedTempFile::new_in(directory)?)
+}
+
+/// The shards of an index cut by key, each by the first key it holds and where it lies.
+type Written = Vec<(String, Range<u64>)>;
+
+/// Writes the places a second time, in shards cut by name, from `at` on, and leaves `at`
+/// where they end.
+///
+/// A landmark goes in each shard by the names that fall in it, and the one it is shown by.
+/// It has one in every language, eighty and more, so it is in dozens of shards: with all of
+/// them in each, the planet's 14,386 landmarks made the largest shard 24 MB where it was 13,
+/// of the 128 an isolate has. Nothing is lost, since a landmark answers only to the name
+/// that was typed, and that one falls in the shard that was read.
+fn write_places(
+    file: &mut impl Write,
+    at: &mut u64,
+    places: &[Named],
+    records: &Records,
+) -> Result<Written> {
+    let mut written = Written::new();
+    let mut shelves = shelve(places, records).into_iter().peekable();
+    while let Some((first, mut shelf)) = shelves.next() {
+        let next = shelves.peek().map(|(next, _)| next.as_str());
+        let falls_here = |name: &str| {
+            let key = normalize(name);
+            key >= first && next.is_none_or(|next| key.as_str() < next)
+        };
+        // The order they came in, for those of one prominence.
+        shelf.sort_unstable_by_key(|held| (held.prominence, held.record));
+        let shard: Vec<Cow<'_, [u8]>> = shelf
+            .iter()
+            .map(|held| {
+                let record = records.get(held.record);
+                if held.is_landmark {
+                    Cow::Owned(shard::with_names(record, falls_here))
+                } else {
+                    Cow::Borrowed(record)
+                }
+            })
+            .collect();
+        let shard: Vec<&[u8]> = shard.iter().map(AsRef::as_ref).collect();
+        let bytes = shard::write(&shard)?;
+        file.write_all(&bytes)?;
+        let length = bytes.len() as u64;
+        written.push((first, *at..*at + length));
+        *at += length;
+    }
+    Ok(written)
+}
+
+/// Writes the directories at `at`, where the shards end, and the head that says where they
+/// are, and puts the file at `path`.
+fn finish(
+    mut file: NamedTempFile,
+    path: &Path,
+    at: u64,
+    entries: u64,
+    slots: Vec<Slot>,
+    places: &Written,
+    words: &Written,
+) -> Result<Summary> {
+    let shards = slots.len() + places.len() + words.len();
     let directory = Directory::encode(slots);
     file.write_all(&directory)?;
-    let places = Shelves::encode(&places_shelves);
+    let places = Shelves::encode(places);
     file.write_all(&places)?;
-    let words = Shelves::encode(&words_shelves);
+    let words = Shelves::encode(words);
     file.write_all(&words)?;
     let places_start = at + directory.len() as u64;
     let words_start = places_start + places.len() as u64;
@@ -187,7 +322,7 @@ pub fn build(
             directory: at..places_start,
             places: places_start..words_start,
             words: words_start..end,
-            entries: count as u64,
+            entries,
         }
         .encode(),
     )?;
@@ -195,7 +330,7 @@ pub fn build(
     file.persist(path).map_err(|error| error.error)?;
 
     Ok(Summary {
-        entries: count,
+        entries,
         shards,
         bytes: end,
     })
@@ -226,12 +361,17 @@ impl Records {
     const BLOCK: usize = 1 << 24;
 
     /// Keeps the record of `entry`, and answers where.
+    fn push(&mut self, entry: &Entry) -> Place {
+        self.keep(|block| shard::put_record(block, entry))
+    }
+
+    /// Keeps the record `put` writes at the end of what it is given, and answers where.
     #[expect(
         clippy::cast_possible_truncation,
         reason = "a block is opened before the last would pass `BLOCK` bytes, and there are \
                   four billion blocks of them"
     )]
-    fn push(&mut self, entry: &Entry) -> Place {
+    fn keep(&mut self, put: impl FnOnce(&mut Vec<u8>)) -> Place {
         let full = self
             .blocks
             .last()
@@ -249,13 +389,13 @@ impl Records {
         };
         // Its length before it, in a width that is known before the record is written.
         block.extend_from_slice(&[0; 4]);
-        shard::put_record(block, entry);
+        put(block);
         let length = (block.len() - place.offset as usize - 4) as u32;
         block[place.offset as usize..][..4].copy_from_slice(&length.to_le_bytes());
         place
     }
 
-    /// The record kept at `place`, which [`push`](Self::push) answered.
+    /// The record kept at `place`, which [`keep`](Self::keep) answered.
     fn get(&self, place: Place) -> &[u8] {
         let block = &self.blocks[place.block as usize][place.offset as usize..];
         let (length, record) = block.split_at(4);
@@ -271,6 +411,25 @@ struct Held {
     along: u32,
     prominence: u8,
     record: Place,
+}
+
+impl Held {
+    /// What the places cut by name keep of it.
+    fn named(self) -> Named {
+        Named {
+            prominence: self.prominence,
+            record: self.record,
+            is_landmark: false,
+        }
+    }
+}
+
+/// What the build keeps of an entry written by name: what it is sorted by.
+#[derive(Debug, Clone, Copy)]
+struct Named {
+    prominence: u8,
+    record: Place,
+    is_landmark: bool,
 }
 
 /// Every word the names of these records are written with, normalized as a query is.
@@ -333,7 +492,7 @@ fn shelve_words(occurs: BTreeMap<String, Vec<u32>>) -> Vec<(String, BTreeMap<Str
 /// A key is never split across two shards, so the one it falls in holds all of it. A place
 /// known by several names -- `Genève`, `Genf` -- lands in each shard one of them falls in,
 /// which costs a few copies and saves a second read for whoever typed the other spelling.
-fn shelve(places: &[Held], records: &Records) -> Vec<(String, Vec<Held>)> {
+fn shelve(places: &[Named], records: &Records) -> Vec<(String, Vec<Named>)> {
     let mut keyed: Vec<(String, usize)> = Vec::new();
     for (at, place) in places.iter().enumerate() {
         let keys: BTreeSet<String> = shard::names_of(records.get(place.record))
@@ -576,6 +735,7 @@ mod tests {
         places.push(both);
 
         let (places, records) = held(&places);
+        let places: Vec<Named> = places.into_iter().map(Held::named).collect();
         let shelves = shelve(&places, &records);
         let firsts: Vec<&str> = shelves.iter().map(|(first, _)| first.as_str()).collect();
         assert_eq!(firsts, ["", "aarburg"]);
@@ -585,6 +745,41 @@ mod tests {
         assert_eq!(shelves[1].1.len(), 1);
         let names = shard::names_of(records.get(shelves[1].1[0].record));
         assert_eq!(names[0], "Genève");
+    }
+
+    #[test]
+    fn a_landmark_is_in_a_shard_by_the_names_that_fall_in_it() {
+        let towns: Vec<Entry> = (0..BUDGET)
+            .map(|i| entry("Aarau", 9, [f64::from(u32::try_from(i).unwrap()), 0.0]))
+            .collect();
+        let mut tower = entry("Tour Eiffel", 6, [0.0, 0.0]);
+        tower
+            .names
+            .extend(["Aaab".to_owned(), "Eiffelturm".to_owned()]);
+        let (towns, mut records) = held(&towns);
+        let mut places: Vec<Named> = towns.into_iter().map(Held::named).collect();
+        places.push(Named {
+            prominence: tower.prominence,
+            record: records.push(&tower),
+            is_landmark: true,
+        });
+
+        let (mut file, mut at) = (Vec::new(), 0);
+        let written = write_places(&mut file, &mut at, &places, &records).unwrap();
+        let names: Vec<Vec<String>> = written
+            .iter()
+            .map(|(_, stored)| {
+                let stored =
+                    usize::try_from(stored.start).unwrap()..usize::try_from(stored.end).unwrap();
+                let shard = shard::Shard::open(&file[stored], crate::archive::VERSION).unwrap();
+                // The most prominent, so the first.
+                shard.entry(0).unwrap().names
+            })
+            .collect();
+        assert_eq!(
+            names,
+            [["Tour Eiffel", "Aaab"], ["Tour Eiffel", "Eiffelturm"]]
+        );
     }
 
     #[test]

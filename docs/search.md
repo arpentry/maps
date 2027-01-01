@@ -207,8 +207,18 @@ or three quarters of one. The entry in the spatial shards stays as the map has i
 else changes: ranked with the cities for any word of any name, landmarks took 204 of 4,000
 first answers in Switzerland, `migros` and `post` among them; as it is they take 28, for
 `cern`, `who`, `eth`, `nestle`, `aare` and `rhone`. The last is wrong: Wikidata's Croatian
-name for the Rhône's glacier is the river's. A name mistyped is not forgiven from afar. An
-archive with landmarks wants a reader that knows to ask for most of the name, so the Worker
+name for the Rhône's glacier is the river's. A name mistyped is not forgiven from afar.
+
+On the planet, 15,062 of Wikidata's 33,294 are on the map. Of 47 famous places asked for from
+four places far away, the first answer is right 173 times in 188, where it was 46. The price is
+the common words that are some landmark's whole name in some language. Of 5,778 searches made
+from 54 cities, 646 have another first answer, nearly all for `tower`, `rathaus`, `cathedral`
+and a dozen like them, whose first answer was as a rule a far village of that name; 54 lost one
+within 50 km of the reader, such as `botanical garden` in Rome, which is now Moscow's, and 12
+gained one. In the shards cut by name a landmark has only the names that fall in each, and the
+one it is shown by: with all eighty in every shard the largest was 24 MB opened, where it is 11.
+
+An archive with landmarks wants a reader that knows to ask for most of the name, so the Worker
 is deployed before it; that reader answers from an archive without them as it always did.
 
 **And every word a third time, with where it occurs.** A reader in Zermatt typing `dieci`
@@ -330,10 +340,15 @@ them: its import, here, or Overture's features said in its tags (§9).
    It reads `places`, and any other collection of entries named beside it (§9's addresses).
    With `--landmarks` it looks for each landmark among the entries within a kilometre of its
    point, by its name in any language and then by its `wikidata` tag; a lake or a river that
-   has the tag may be further. It is left out where a town or a boundary has its name, and
-   where a branch of a chain does. Of 792 around Switzerland 236 are found, and 208 with no
+   has the tag may be further. It is left out where a town or a boundary has its name, a
+   village or larger, and where a branch of the chain it is does. Of 792 around Switzerland 236 are found, and 208 with no
    `wikidata` tag on the map, as Overture's places have none; the rest are across the
    border, or are districts, battles and song contests.
+
+   Given an archive in place of the collections, it reads the entries back out of it and
+   writes it again with these landmarks: the shards cut in space and the words are copied as
+   they lie, and only the places cut by name are written anew. So landmarks learnt or judged
+   anew need the archive and not the planet it was built from.
 
 Steps 1 to 3 produce an ordinary collection that `arpentry cat` prints and `arpentry info`
 describes, so the existing tools inspect everything up to the archive. No new intake format,

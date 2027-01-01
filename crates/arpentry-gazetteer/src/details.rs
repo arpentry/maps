@@ -302,7 +302,7 @@ fn outside(value: &str) -> Option<bool> {
 
 /// A Wikidata item's number, from `Q72`; the first of several. For the item a feature
 /// *is*, which is one thing whatever a mapper listed.
-fn item(value: &str) -> Option<u64> {
+pub(crate) fn item(value: &str) -> Option<u64> {
     items(value).into_iter().next()
 }
 

@@ -9,7 +9,7 @@
 //! | `serve <map> <data>` | collections and relief archives | tiles over HTTP |
 //! | `export <map> <data> <archive>` | collections and relief archives | one tile archive |
 //! | `compile <map> <output>` | the map | its style, tileset, TileJSON or chains on standard output |
-//! | `index <data>/places... <archive>` | collections of places | one gazetteer archive |
+//! | `index <data>/places... <archive>` | collections of places, or an archive of them | one gazetteer archive |
 //! | `landmarks <dump> <data>` | the Wikidata dump | the `landmarks` collection the index reads |
 //! | `route ...` | a PBF file, or routing archives | routing archives, or a route |
 //! | `wikidata <data>/places <archive>` | the places, and the Wikidata and Commons dumps | one items archive |
@@ -84,7 +84,8 @@ enum Command {
     Cat(cat::Cat),
     /// Prints the header of a collection.
     Info(info::Info),
-    /// Builds a gazetteer archive from a places collection, to search the map by name.
+    /// Builds a gazetteer archive from a places collection, to search the map by name, or
+    /// writes one again with other landmarks.
     Index(index::Index),
     /// Reads the landmarks out of the Wikidata dump, for the index to find by name from
     /// anywhere.

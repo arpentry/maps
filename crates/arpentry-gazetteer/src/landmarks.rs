@@ -18,14 +18,13 @@
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 
-use arpentry_collection::{
-    Collection, Feature, FeatureRef, Rect, Value, ValueRef, Zooms, mercator,
-};
+use arpentry_collection::{Collection, Feature, FeatureRef, Rect, Value, ValueRef, mercator};
+use arpentry_index::RTree;
 use arpentry_search::{Entry, Kind, normalize};
 use geo::{Geometry, Point};
-use rayon::prelude::*;
 
-use crate::{ADDRESSES, FEATURE, KIND, classify, intake};
+use crate::classify;
+use crate::details::item;
 
 /// The collection of landmarks the index reads beside [`PLACES`](crate::PLACES).
 pub const LANDMARKS: &str = "landmarks";
@@ -75,150 +74,186 @@ pub fn landmark<'a>(
         })
 }
 
-/// The entries of `collections`, those an archive is to be built from, that are one of
-/// `landmarks`, each as the world knows it: with the names it has anywhere added to the
-/// map's, and as prominent as its fame is worth, or as it was where that is more.
+/// Those of `entries`, the ones an archive is built from, that are one of `landmarks`, each
+/// as the world knows it: with the names it has anywhere added to the map's, and as
+/// prominent as its fame is worth, or as it was where that is more.
 ///
-/// What [`arpentry_search::build`] takes beside the entries themselves. A landmark the map
-/// does not hold, or holds as a town or a street, is left out. An entry that is two -- a
-/// castle and the museum in it -- is the better known.
+/// What [`arpentry_search::build`] takes beside the entries themselves, and
+/// [`arpentry_search::rebuild`] with the entries of the archive it is given. A landmark the
+/// map does not hold, or holds as a town or a street, is left out. An entry that is two --
+/// a castle and the museum in it -- is the better known.
+///
+/// One pass over the entries, in any order, which holds none of them but the one each
+/// landmark is so far.
 #[must_use]
-pub fn known(landmarks: &Collection, collections: &[Collection]) -> Vec<Entry> {
-    // An address is called by its number: no landmark is one, and there are more of them
-    // than of everything else.
-    let places: Vec<&Collection> = collections
+pub fn known(landmarks: &Collection, entries: impl IntoIterator<Item = Entry>) -> Vec<Entry> {
+    let mut sought: Vec<Sought> = landmarks
         .iter()
-        .filter(|collection| collection.name() != ADDRESSES)
+        .filter_map(|landmark| Sought::new(&landmark))
         .collect();
-    let items: HashSet<&str> = landmarks
-        .iter()
-        .filter_map(|landmark| text(&landmark, "wikidata"))
-        .collect();
-    let linked = linked(&items, &places);
+    let mut around = RTree::new();
+    let mut linked = HashMap::new();
+    for (at, landmark) in sought.iter().enumerate() {
+        around.insert(landmark.around, at);
+        linked.insert(landmark.item, at);
+    }
 
-    let mut found: Vec<(i64, Entry)> = landmarks
-        .par_iter()
-        .filter_map(|landmark| {
-            let sitelinks = integer(&landmark, SITELINKS)?;
-            let (_, prominence) = FAME.into_iter().find(|(least, _)| sitelinks >= *least)?;
-            let names = classify::names(&landmark);
-            let mut entry = intake::entry(&stands_for(&landmark, &names, &places, &linked)?)?;
-            entry.prominence = entry.prominence.min(prominence);
-            for name in names {
-                if !entry.names.contains(&name) {
-                    entry.names.push(name);
-                }
-            }
-            Some((sitelinks, entry))
-        })
+    for entry in entries {
+        if entry.kind == Kind::Street {
+            continue;
+        }
+        let here = Rect::point(entry.point);
+        // By its item wherever it is, and not around a point alone: Wikidata's point of a
+        // river is its mouth and a map's is somewhere along it, which for the Aare is 74 km
+        // away. Nothing else is that far from itself.
+        let item = entry.details.identifiers.wikidata;
+        let far = item
+            .and_then(|item| linked.get(&item).copied())
+            .filter(|_| entry.is_place() || entry.kind == Kind::Natural)
+            .filter(|&at| !sought[at].around.contains(here));
+        let mut near = around.search(here).map(|(_, at)| *at).chain(far).peekable();
+        if near.peek().is_none() {
+            continue;
+        }
+        let keys: Vec<String> = entry.names.iter().map(|name| normalize(name)).collect();
+        for at in near {
+            sought[at].consider(&entry, &keys);
+        }
+    }
+
+    let mut found: Vec<(i64, Entry)> = sought
+        .into_iter()
+        .filter_map(|landmark| Some((landmark.sitelinks, landmark.found()?)))
         .collect();
     found.sort_by_key(|(sitelinks, entry)| (entry.feature, Reverse(*sitelinks)));
     found.dedup_by_key(|(_, entry)| entry.feature);
     found.into_iter().map(|(_, entry)| entry).collect()
 }
 
-/// The entries of the map that link to an item, by its number.
+/// A landmark looked for among the entries, and what of it has been seen.
 ///
-/// Looked up by item and not around a point, since Wikidata's point of a river is its mouth
-/// and a map's is somewhere along it, which for the Aare is 74 km away.
-type Linked<'a> = HashMap<&'a str, Vec<FeatureRef<'a>>>;
-
-fn linked<'a>(items: &HashSet<&str>, places: &[&'a Collection]) -> Linked<'a> {
-    let found: Vec<(&str, FeatureRef<'_>)> = places
-        .par_iter()
-        .flat_map(|places| places.par_iter())
-        .filter_map(|entry| {
-            let item = text(&entry, "wikidata").filter(|item| items.contains(item))?;
-            Some((item, entry))
-        })
-        .collect();
-    let mut linked = Linked::new();
-    for (item, entry) in found {
-        linked.entry(item).or_default().push(entry);
-    }
-    linked
-}
-
-/// The entry that is this landmark: of those that go by one of its names, the nearest that
-/// links to its item, or else the nearest around it that links to none; and where nothing
-/// around it goes by its name, the nearest there that links to its item.
+/// It is, of the entries that go by one of its names, the nearest that links to its item,
+/// or else the nearest around it that links to none; and where nothing around it goes by
+/// its name, the nearest there that links to its item.
 ///
 /// The name before the link, since a seminar in Bern links to the museum beside it. Then the
 /// link, since a map calls the university of Zürich by the name of its main building.
 ///
-/// None where its name means something else there:
+/// It is none where its name means something else there:
 ///
 /// - a town or a boundary, which the map says is the item, or has its name: Wikidata's
 ///   Zermatt is then the village, which its own tags rank, and not the station called
 ///   Zermatt in it;
 /// - a chain, where a branch of it has the name: a reader who types `migros` wants the
 ///   nearest, and not its head office.
-fn stands_for<'a>(
-    landmark: &FeatureRef<'_>,
-    names: &[String],
-    places: &[&'a Collection],
-    linked: &Linked<'a>,
-) -> Option<FeatureRef<'a>> {
-    let item = text(landmark, "wikidata")?;
-    let at = point(landmark)?;
-    // Web Mercator stretches a distance by one over the cosine of the latitude.
-    let [_, lat] = mercator::to_degrees(at.x(), at.y());
-    let reach = REACH / lat.to_radians().cos();
-    let around = Rect::new(
-        [at.x() - reach, at.y() - reach],
-        [at.x() + reach, at.y() + reach],
-    );
+struct Sought {
+    item: u64,
+    point: [f64; 2],
+    /// What lies within [`REACH`] of it.
+    around: Rect,
+    sitelinks: i64,
+    prominence: u8,
+    names: Vec<String>,
+    keys: HashSet<String>,
+    best: Option<(Entry, Rank)>,
+    /// Whether anything around it has its name, though it link to another item: the name is
+    /// then that one's.
+    has_namesake: bool,
+    /// Whether its name means something else there.
+    is_other: bool,
+}
 
-    let itself = linked.get(item).map_or(&[][..], Vec::as_slice);
-    if itself.iter().any(is_settled) {
-        return None;
-    }
-    let far = itself
-        .iter()
-        .copied()
-        .filter(|entry| kind(entry) == Kind::Natural);
-    let near = places
-        .iter()
-        .flat_map(|places| places.query(around, Zooms::ALL));
-
-    let keys: HashSet<String> = names.iter().map(|name| normalize(name)).collect();
-    let mut best: Option<(FeatureRef<'a>, Rank)> = None;
-    // Counted though it links to another item: the name is then that one's.
-    let mut has_namesake = false;
-    for entry in far.chain(near) {
-        let is_named = classify::names(&entry)
-            .iter()
-            .any(|name| keys.contains(&normalize(name)));
-        let link = text(&entry, "wikidata");
-        if !(is_named || link == Some(item)) || kind(&entry) == Kind::Street {
-            continue;
-        }
-        has_namesake |= is_named;
-        if is_settled(&entry) || (link != Some(item) && is_branch(&entry)) {
+impl Sought {
+    /// The landmark a feature of the collection is, or `None` for one too few write about.
+    fn new(landmark: &FeatureRef<'_>) -> Option<Self> {
+        let Some(ValueRef::Integer(sitelinks)) = landmark.get(SITELINKS) else {
             return None;
-        }
-        if link.is_some_and(|link| link != item) {
-            continue;
-        }
-        let Some(to) = point(&entry) else {
-            continue;
         };
-        let distance = (to.x() - at.x()).hypot(to.y() - at.y());
-        if !is_named && distance > reach {
-            continue;
+        let (_, prominence) = FAME.into_iter().find(|(least, _)| sitelinks >= *least)?;
+        let item = item(landmark.get("wikidata")?.as_str()?)?;
+        let Geometry::Point(at) = landmark.geometry() else {
+            return None;
+        };
+        // Web Mercator stretches a distance by one over the cosine of the latitude.
+        let [_, lat] = mercator::to_degrees(at.x(), at.y());
+        let reach = REACH / lat.to_radians().cos();
+        let names = classify::names(landmark);
+        Some(Self {
+            item,
+            point: [at.x(), at.y()],
+            around: Rect::new(
+                [at.x() - reach, at.y() - reach],
+                [at.x() + reach, at.y() + reach],
+            ),
+            sitelinks,
+            prominence,
+            keys: names.iter().map(|name| normalize(name)).collect(),
+            names,
+            best: None,
+            has_namesake: false,
+            is_other: false,
+        })
+    }
+
+    /// Takes in an entry around the landmark or linked to it, which goes by `keys`.
+    fn consider(&mut self, entry: &Entry, keys: &[String]) {
+        let link = entry.details.identifiers.wikidata;
+        let is_linked = link == Some(self.item);
+        let is_named = keys.iter().any(|key| self.keys.contains(key));
+        // A named spot of a few houses, or of none, is no town: there is one called
+        // Stonehenge around the stones. Nor is it the landmark: known from anywhere, it
+        // would be read as a town is, by any word of its names.
+        let is_spot = matches!(entry.kind, Kind::Place | Kind::Administrative) && !entry.is_place();
+        if is_spot || !(is_named || is_linked) {
+            return;
+        }
+        self.has_namesake |= is_named;
+        if entry.is_place() || (!is_linked && self.has_branch(entry)) {
+            self.is_other = true;
+            return;
+        }
+        let distance = (entry.point[0] - self.point[0]).hypot(entry.point[1] - self.point[1]);
+        let is_near = self.around.contains(Rect::point(entry.point));
+        if (link.is_some() && !is_linked) || !(is_named || is_near) {
+            return;
         }
         let rank = Rank {
             unnamed: !is_named,
             unlinked: link.is_none(),
             distance,
-            feature: integer(&entry, FEATURE),
+            feature: entry.feature,
         };
-        if best.as_ref().is_none_or(|(_, held)| rank.is_before(held)) {
-            best = Some((entry, rank));
+        if self
+            .best
+            .as_ref()
+            .is_none_or(|(_, held)| rank.is_before(held))
+        {
+            self.best = Some((entry.clone(), rank));
         }
     }
-    best.filter(|(_, rank)| !(rank.unnamed && has_namesake))
-        .map(|(entry, _)| entry)
+
+    /// Whether an entry is a branch of the chain the landmark is, and not of some other: the
+    /// bicycles for hire at the Atomium are at a stand called Atomium, and are Villo!'s.
+    fn has_branch(&self, entry: &Entry) -> bool {
+        let brand = entry.details.brand.as_deref().map(normalize);
+        brand.is_some_and(|brand| self.keys.contains(&brand))
+            || entry.details.identifiers.brand.contains(&self.item)
+    }
+
+    /// The entry it is, as the world knows it, once every entry has been seen.
+    fn found(self) -> Option<Entry> {
+        let (mut entry, rank) = self.best?;
+        if self.is_other || (rank.unnamed && self.has_namesake) {
+            return None;
+        }
+        entry.prominence = entry.prominence.min(self.prominence);
+        for name in self.names {
+            if !entry.names.contains(&name) {
+                entry.names.push(name);
+            }
+        }
+        Some(entry)
+    }
 }
 
 /// What decides between two entries that may be a landmark, in the order it does.
@@ -227,7 +262,7 @@ struct Rank {
     unlinked: bool,
     distance: f64,
     /// Breaks a tie, so that two builds agree.
-    feature: Option<i64>,
+    feature: u64,
 }
 
 impl Rank {
@@ -241,36 +276,6 @@ impl Rank {
     }
 }
 
-fn is_settled(entry: &FeatureRef<'_>) -> bool {
-    matches!(kind(entry), Kind::Place | Kind::Administrative)
-}
-
-fn is_branch(entry: &FeatureRef<'_>) -> bool {
-    entry.get("brand").is_some() || entry.get("brand:wikidata").is_some()
-}
-
-fn point(feature: &FeatureRef<'_>) -> Option<Point> {
-    match feature.geometry() {
-        Geometry::Point(point) => Some(point),
-        _ => None,
-    }
-}
-
-fn kind(entry: &FeatureRef<'_>) -> Kind {
-    Kind::named(text(entry, KIND).unwrap_or("other"))
-}
-
-fn text<'a>(feature: &FeatureRef<'a>, key: &str) -> Option<&'a str> {
-    feature.get(key).and_then(|value| value.as_str())
-}
-
-fn integer(feature: &FeatureRef<'_>, key: &str) -> Option<i64> {
-    match feature.get(key) {
-        Some(ValueRef::Integer(value)) => Some(value),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::path::Path;
@@ -278,7 +283,7 @@ mod tests {
     use arpentry_collection::CollectionWriter;
 
     use super::*;
-    use crate::{PLACES, PROMINENCE};
+    use crate::{FEATURE, KIND, PLACES, PROMINENCE, entries as read};
 
     const TOWER: [f64; 2] = [2.2945, 48.8584];
 
@@ -302,6 +307,11 @@ mod tests {
             .with("wikidata", item.map(Value::from))
     }
 
+    /// The same, as prominent as a town is and not a shop.
+    fn ranked(prominence: i64, place: Feature) -> Feature {
+        place.with(PROMINENCE, Value::Integer(prominence))
+    }
+
     fn tower(sitelinks: usize) -> Feature {
         let names = [("en", "Eiffel Tower"), ("fr", "tour Eiffel")];
         landmark(243, TOWER, sitelinks, names)
@@ -320,7 +330,7 @@ mod tests {
     fn entries(landmarks: &[Feature], places: &[Feature]) -> Vec<Entry> {
         let directory = tempfile::tempdir().expect("a directory");
         let landmarks = stored(directory.path(), LANDMARKS, landmarks);
-        known(&landmarks, &[stored(directory.path(), PLACES, places)])
+        known(&landmarks, read(&stored(directory.path(), PLACES, places)))
     }
 
     #[test]
@@ -386,7 +396,7 @@ mod tests {
         let zermatt = landmark(68_103, TOWER, 60, [("de", "Zermatt")]);
         let places = [
             place(1, "Zermatt", "poi", 10.0, None),
-            place(2, "Zermatt", "place", 500.0, None),
+            ranked(11, place(2, "Zermatt", "place", 500.0, None)),
         ];
         assert_eq!(found(&[zermatt], &places), []);
     }
@@ -415,16 +425,37 @@ mod tests {
     }
 
     #[test]
+    fn what_is_of_another_brand_is_not_a_branch() {
+        let stand = place(1, "Tour Eiffel", "poi", 90.0, None).with("brand", Value::from("Vélib"));
+        let places = [stand, place(2, "Tour Eiffel", "other", 10.0, None)];
+        assert_eq!(found(&[tower(190)], &places), [(2, 6)]);
+    }
+
+    #[test]
+    fn a_named_spot_is_neither_a_town_nor_the_landmark() {
+        // Of prominence 14, as the places here are, where a village is of 13.
+        let spot = place(1, "Tour Eiffel", "place", 1.0, None);
+        let places = [spot, place(2, "Tour Eiffel", "poi", 90.0, None)];
+        assert_eq!(found(&[tower(190)], &places), [(2, 6)]);
+        // Not even where the map says it is.
+        let square = place(1, "Tour Eiffel", "place", 1.0, Some("Q243"));
+        assert_eq!(found(&[tower(190)], &[square]), []);
+    }
+
+    #[test]
     fn a_district_the_map_links_to_is_not_the_station_of_its_name() {
         let lenzburg = landmark(660_494, TOWER, 34, [("de", "Lenzburg")]);
         let places = [
             place(1, "Lenzburg", "poi", 10.0, None),
-            place(
-                2,
-                "Bezirk Lenzburg",
-                "administrative",
-                3_600.0,
-                Some("Q660494"),
+            ranked(
+                10,
+                place(
+                    2,
+                    "Bezirk Lenzburg",
+                    "administrative",
+                    3_600.0,
+                    Some("Q660494"),
+                ),
             ),
         ];
         assert_eq!(found(&[lenzburg], &places), []);

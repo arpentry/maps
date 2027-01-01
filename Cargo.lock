@@ -199,6 +199,7 @@ dependencies = [
  "arpentry-collection",
  "arpentry-generalize",
  "arpentry-import",
+ "arpentry-index",
  "arpentry-pipeline",
  "arpentry-search",
  "geo",

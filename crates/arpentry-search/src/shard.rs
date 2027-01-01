@@ -298,7 +298,7 @@ impl Shard {
     /// Every record with what leads it: its point and its kind, which a lookup in space
     /// reads without decoding a name. A record too short to lead with them is skipped, as
     /// a record that does not decode is.
-    fn heads(&self) -> impl Iterator<Item = Head<'_>> {
+    pub(crate) fn heads(&self) -> impl Iterator<Item = Head<'_>> {
         self.records().into_iter().flat_map(|records| {
             (0..records.len()).filter_map(move |index| {
                 let record = records.get(index)?;
@@ -388,13 +388,13 @@ struct Records<'a> {
 }
 
 /// A record as a lookup in space sees it, before anything in it is decoded.
-struct Head<'a> {
-    index: u32,
+pub(crate) struct Head<'a> {
+    pub(crate) index: u32,
     /// In Web Mercator metres.
     point: [f64; 2],
-    prominence: u8,
-    kind: Kind,
-    record: &'a [u8],
+    pub(crate) prominence: u8,
+    pub(crate) kind: Kind,
+    pub(crate) record: &'a [u8],
 }
 
 impl Head<'_> {
@@ -629,13 +629,15 @@ pub(crate) fn put_record(out: &mut Vec<u8>, entry: &Entry) {
     out.extend_from_slice(&cell(entry.point[1]).to_le_bytes());
     out.push(entry.prominence);
     out.push(entry.kind as u8);
-    put_varint(out, entry.feature);
-    put_text(out, entry.locality.as_deref().unwrap_or(""));
-    put_varint(out, entry.names.len() as u64);
-    for name in &entry.names {
-        put_text(out, name);
+    let mut details = Vec::new();
+    entry.details.encode(&mut details);
+    Named {
+        feature: entry.feature,
+        locality: entry.locality.as_deref().unwrap_or(""),
+        names: entry.names.iter().map(String::as_str).collect(),
+        details: &details,
     }
-    entry.details.encode(out);
+    .write(out);
 }
 
 /// What follows a record's head: the feature, the locality and the names, and the bytes
@@ -648,6 +650,16 @@ struct Named<'a> {
 }
 
 impl<'a> Named<'a> {
+    fn write(&self, out: &mut Vec<u8>) {
+        put_varint(out, self.feature);
+        put_text(out, self.locality);
+        put_varint(out, self.names.len() as u64);
+        for name in &self.names {
+            put_text(out, name);
+        }
+        out.extend_from_slice(self.details);
+    }
+
     /// Reads them from a record past its ten leading bytes, or `None` for one cut short.
     fn read(mut record: &'a [u8]) -> Option<Self> {
         let feature = varint(&mut record)?;
@@ -664,6 +676,22 @@ impl<'a> Named<'a> {
             details: record,
         })
     }
+}
+
+/// The record again with its canonical name and, of its others, those to `keep`.
+pub(crate) fn with_names(record: &[u8], keep: impl Fn(&str) -> bool) -> Vec<u8> {
+    let (head, rest) = record.split_at(HEAD_BYTES.min(record.len()));
+    let Some(mut named) = Named::read(rest) else {
+        return record.to_vec();
+    };
+    let mut at = 0;
+    named.names.retain(|name| {
+        at += 1;
+        at == 1 || keep(name)
+    });
+    let mut out = head.to_vec();
+    named.write(&mut out);
+    out
 }
 
 /// The names a record holds, the canonical one first, or none for a record that does not
@@ -709,7 +737,8 @@ fn decode_entry(record: &[u8], version: u32) -> Option<Entry> {
               a point on the edge of the world rather than one that will not decode"
 )]
 fn cell(metres: f64) -> i32 {
-    let cells = metres / WORLD * 4_294_967_296.0;
+    // The nearest, so that a point read back out of a shard is written as the cell it was.
+    let cells = (metres / WORLD * 4_294_967_296.0).round();
     cells as i32
 }
 
@@ -749,6 +778,13 @@ mod tests {
         // The grid is about a centimetre, so a metre is exact enough to compare.
         assert!((read.point[0] - 1000.0).abs() < 0.01);
         assert!((read.point[1] + 2000.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_point_read_back_is_written_as_the_cell_it_was() {
+        for at in (i32::MIN..=i32::MAX).step_by(1_000_003) {
+            assert_eq!(cell(metres(at)), at);
+        }
     }
 
     #[test]

@@ -18,7 +18,7 @@ use arpentry_io::AsyncReadAt;
 
 use arpentry_index::Rect;
 
-use crate::archive::{Directory, HEADER, Header, Shelves, Slot, TIER_COUNT};
+use crate::archive::{Directories, Directory, HEADER, Header, Shelves, Slot, TIER_COUNT};
 use crate::entry::{Entry, Kind};
 use crate::error::{Error, Result};
 use crate::normalize::normalize;
@@ -142,34 +142,17 @@ impl<S: AsyncReadAt> Index<S> {
         source.read_exact_at(&mut head, 0).await?;
         let header = Header::decode(&head)?;
         // The three directories lie end to end, so one read fetches them all.
-        let whole = header.directory.start..header.words.end;
-        // Asked before any memory is: the length is only what the head says.
-        if whole.end > source.len().await? {
-            return Err(Error::Malformed {
-                detail: "directories past the archive's end".to_owned(),
-            });
-        }
+        let whole = Directories::stored(&header, source.len().await?)?;
         let length = usize::try_from(whole.end - whole.start).map_err(|_| Error::Malformed {
             detail: "directories larger than this machine can hold".to_owned(),
         })?;
         let mut bytes = vec![0u8; length];
         source.read_exact_at(&mut bytes, whole.start).await?;
-        let section = |range: &Range<u64>| -> Result<&[u8]> {
-            let at = |offset: u64| {
-                let from = offset.checked_sub(whole.start)?;
-                usize::try_from(from).ok()
-            };
-            at(range.start)
-                .zip(at(range.end))
-                .and_then(|(start, end)| bytes.get(start..end))
-                .ok_or_else(|| Error::Malformed {
-                    detail: "a directory that lies outside the directories".to_owned(),
-                })
-        };
+        let directories = Directories::decode(&header, &bytes)?;
         Ok(Self {
-            directory: Directory::decode(section(&header.directory)?, whole.start)?,
-            places: Shelves::decode(section(&header.places)?, whole.start)?,
-            words: Shelves::decode(section(&header.words)?, whole.start)?,
+            directory: directories.shards,
+            places: directories.places,
+            words: directories.words,
             source,
             version: header.version,
             entries: header.entries,

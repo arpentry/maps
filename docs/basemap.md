@@ -75,6 +75,8 @@ arpentry index data/places region.gazetteer
 # or, for the landmarks to be found by name from anywhere, from Wikidata's dump of 156 GB:
 arpentry landmarks latest-all.json.gz data
 arpentry index data/places region.gazetteer --landmarks data/landmarks
+# or into an archive there already is, whose places are no longer at hand:
+arpentry index region.gazetteer region-2.gazetteer --landmarks data/landmarks
 arpentry route build region.osm.pbf data/routing
 arpentry route serve data/routing                       # http://127.0.0.1:8090
 ```
