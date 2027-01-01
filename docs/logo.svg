@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <!-- Lucide's drafting-compass (ISC), in white on the day basemap's blue (`iconBlue`). -->
+    <rect width="24" height="24" rx="5.5" fill="rgb(58, 140, 220)" />
+    <g
+        transform="translate(12 12.5) scale(0.68) translate(-12 -12)"
+        fill="none"
+        stroke="#fff"
+        stroke-width="2.25"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+    >
+        <path d="m12.99 6.74 1.93 3.44" />
+        <path d="M19.136 12a10 10 0 0 1-14.271 0" />
+        <path d="m21 21-2.16-3.84" />
+        <path d="m3 21 8.02-14.26" />
+        <circle cx="12" cy="5" r="2" />
+    </g>
+</svg>

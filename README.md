@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" alt="The Arpentry logo: a drafting compass" width="96">
+
 # Arpentry Maps
 
 Arpentry makes maps of the world from open data and serves them. It reads OpenStreetMap or

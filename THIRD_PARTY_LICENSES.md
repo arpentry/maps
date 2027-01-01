@@ -21,6 +21,7 @@ which of those need attention. The licences of the *data* a map is made from are
 | The matrices of colour vision deficiency | `crates/arpentry-basemap/map/utils/vision.js` | Machado, Oliveira and Fernandes, [published with their paper](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html) | none stated; see *Not verified* |
 | The glyphs | `crates/arpentry-basemap/map/assets/fonts` | [Noto](https://fonts.google.com/noto), made into signed distance fields by [openmaptiles/fonts](https://github.com/openmaptiles/fonts); the files are those of [maplibre/demotiles](https://github.com/maplibre/demotiles) | OFL-1.1; its text is `OFL.txt` beside them |
 | The icon sprite, and the colours of `openstreetmap.js` that are Carto's | `crates/arpentry-basemap/map/assets/icons`, `map/themes` | [OpenStreetMap Carto](https://github.com/gravitystorm/openstreetmap-carto), by way of Baremaps | CC0-1.0 |
+| The logo's compass | `docs/logo.svg` | [Lucide](https://lucide.dev/)'s `drafting-compass`, in white on blue | ISC |
 
 The other fixtures (`crates/arpentry-dem`, `-geoparquet`, `-pmtiles`, `-routing`, `-shapefile`
 and `-vrp`) are made up by the scripts beside them or by the tests themselves.
@@ -111,4 +112,24 @@ FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+### Lucide (ISC)
+
+```text
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
