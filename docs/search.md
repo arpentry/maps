@@ -197,6 +197,20 @@ prominence 13 lie the 67,730 hamlets and named spots, nine in ten of the places;
 away names them *as where they mean*, and near the reader they are in the shards already
 read.
 
+The landmarks are among them, each as the world knows it. From Lisbon, *Eiffel Tower* did not
+find it: the words index below reads the two nearest shards that hold an *eiffel* and a
+*tower*, and on the planet of November 2026 the one in Paris was the 34th of 331, the Taj
+Mahal's the 906th of 1,191. So what at least twenty wikis write about is written here once
+more, with its name in every language Wikidata has and the prominence its fame is worth: 6
+from a hundred wikis, 7 from fifty, 8 from twenty. That copy answers only who types a name,
+or three quarters of one. The entry in the spatial shards stays as the map has it, so nothing
+else changes: ranked with the cities for any word of any name, landmarks took 204 of 4,000
+first answers in Switzerland, `migros` and `post` among them; as it is they take 28, for
+`cern`, `who`, `eth`, `nestle`, `aare` and `rhone`. The last is wrong: Wikidata's Croatian
+name for the Rhône's glacier is the river's. A name mistyped is not forgiven from afar. An
+archive with landmarks wants a reader that knows to ask for most of the name, so the Worker
+is deployed before it; that reader answers from an archive without them as it always did.
+
 **And every word a third time, with where it occurs.** A reader in Zermatt typing `dieci`
 was told that nothing on the map is called that. OpenStreetMap has a `10'dieci` in Sion and
 a `Dieci Style Factory` in Lugano, but the shards at Zermatt were the only ones asked. That
@@ -310,8 +324,16 @@ them: its import, here, or Overture's features said in its tags (§9).
    municipalities, and grouping by name collapsed every place called Springfield in a
    municipality called Springfield into one, and in Switzerland Reinach AG's streets into
    Reinach BL's.
-4. **`index` command.** Tiers, shards, the two FSTs, the postings, the directory, the archive.
+4. **`landmarks` command.** One pass over the Wikidata dump, for what twenty wikis or more
+   write about, that has a point on Earth and no population. Optional.
+5. **`index` command.** Tiers, shards, the two FSTs, the postings, the directory, the archive.
    It reads `places`, and any other collection of entries named beside it (§9's addresses).
+   With `--landmarks` it looks for each landmark among the entries within a kilometre of its
+   point, by its name in any language and then by its `wikidata` tag; a lake or a river that
+   has the tag may be further. It is left out where a town or a boundary has its name, and
+   where a branch of a chain does. Of 792 around Switzerland 236 are found, and 208 with no
+   `wikidata` tag on the map, as Overture's places have none; the rest are across the
+   border, or are districts, battles and song contests.
 
 Steps 1 to 3 produce an ordinary collection that `arpentry cat` prints and `arpentry info`
 describes, so the existing tools inspect everything up to the archive. No new intake format,
@@ -532,10 +554,11 @@ Also deferred:
 - **Reverse geocoding.** Nearly free when wanted: the packed Hilbert R-tree in
   `arpentry-index` that every collection already carries, plus point-in-polygon against the
   boundaries. It is a spatial query, not a text one, and it shares only the entries.
-- **Wikidata prominence.** QRank publishes trailing-year Wikimedia pageviews per entity as one
-  CC0 CSV. Only 5.1% of named Swiss features carry a `wikidata` tag, so it refines the top of
-  the distribution and does nothing for the tail. Valuable, but not before a query set can
-  measure it.
+- **Wikidata prominence.** The landmarks (§4) take theirs from how many wikis write about
+  them, for who gives their name. QRank publishes trailing-year Wikimedia pageviews per
+  entity as one CC0 CSV, a finer measure of the same. Only 5.1% of named Swiss features carry
+  a `wikidata` tag, so either refines the top of the distribution and does nothing for the
+  tail.
 - **Transliteration.** Finding `Kyiv` for `Київ` needs a build-time expansion of the key set,
   not a query-time trick, and it grows the FST.
 - **More of what and where.** A street as the place (`coop avenue de la gare`), whose

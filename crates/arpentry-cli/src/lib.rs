@@ -10,6 +10,7 @@
 //! | `export <map> <data> <archive>` | collections and relief archives | one tile archive |
 //! | `compile <map> <output>` | the map | its style, tileset, TileJSON or chains on standard output |
 //! | `index <data>/places... <archive>` | collections of places | one gazetteer archive |
+//! | `landmarks <dump> <data>` | the Wikidata dump | the `landmarks` collection the index reads |
 //! | `route ...` | a PBF file, or routing archives | routing archives, or a route |
 //! | `wikidata <data>/places <archive>` | the places, and the Wikidata and Commons dumps | one items archive |
 //! | `item <archive> <Q…>` | an items archive | one item as JSON on standard output |
@@ -48,6 +49,7 @@ mod export;
 mod import;
 mod index;
 mod info;
+mod landmarks;
 mod route;
 mod serve;
 mod wikidata;
@@ -84,6 +86,9 @@ enum Command {
     Info(info::Info),
     /// Builds a gazetteer archive from a places collection, to search the map by name.
     Index(index::Index),
+    /// Reads the landmarks out of the Wikidata dump, for the index to find by name from
+    /// anywhere.
+    Landmarks(landmarks::Landmarks),
     /// Builds the collections the recipes and the map's chains describe, where they are
     /// stale.
     Derive(derive::Derive),
@@ -116,6 +121,7 @@ pub fn run(recipes: &Recipes) -> ExitCode {
         Command::Cat(command) => command.run(),
         Command::Info(command) => command.run(),
         Command::Index(command) => command.run(),
+        Command::Landmarks(command) => command.run(),
         Command::Derive(command) => command.run(recipes),
         Command::Serve(command) => command.run(recipes),
         Command::Export(command) => command.run(),

@@ -67,9 +67,19 @@ impl fmt::Display for Summary {
 
 /// Writes the gazetteer of these entries to `path`.
 ///
+/// `landmarks` are those of them the world knows by name, each written once more as it is
+/// known: with every name it goes by anywhere, and the prominence its fame is worth. Only a
+/// reader who gives such a name, or most of it, is answered with that copy, from wherever
+/// they are; every other query reads the entry as the map has it. The two are one thing by
+/// their feature, their point and the name they are shown by, which have to agree.
+///
 /// The archive is built beside its destination and renamed into place, so a reader sees the
 /// whole of it or none of it, never half.
-pub fn build(entries: impl IntoIterator<Item = Entry>, path: &Path) -> Result<Summary> {
+pub fn build(
+    entries: impl IntoIterator<Item = Entry>,
+    landmarks: impl IntoIterator<Item = Entry>,
+    path: &Path,
+) -> Result<Summary> {
     // A tier per band of prominence: the zoom the map first writes a name at is also the
     // answer to how prominent it is.
     let mut records = Records::default();
@@ -92,6 +102,11 @@ pub fn build(entries: impl IntoIterator<Item = Entry>, path: &Path) -> Result<Su
         tiers[tier_of(entry.prominence) as usize].push(held);
         count += 1;
     }
+    places.extend(landmarks.into_iter().map(|landmark| Held {
+        along: along(landmark.point),
+        prominence: landmark.prominence,
+        record: records.push(&landmark),
+    }));
 
     let directory = path.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(directory)?;

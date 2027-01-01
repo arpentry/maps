@@ -130,9 +130,14 @@ fn swiss() -> Vec<Entry> {
 /// Builds a gazetteer and hands back its bytes, which are an `AsyncReadAt` that answers at
 /// once -- the same reader a file or an object in a bucket is read through.
 fn archive(entries: Vec<Entry>) -> Vec<u8> {
+    archive_with(entries, Vec::new())
+}
+
+/// The same, with the landmarks among them as the world knows them.
+fn archive_with(entries: Vec<Entry>, landmarks: Vec<Entry>) -> Vec<u8> {
     let directory = tempfile::tempdir().expect("a temporary directory");
     let path = directory.path().join("places.gazetteer");
-    build(entries, &path).expect("a gazetteer");
+    build(entries, landmarks, &path).expect("a gazetteer");
     std::fs::read(&path).expect("the gazetteer's bytes")
 }
 
@@ -1105,6 +1110,61 @@ async fn a_name_of_many_words_is_not_hidden_by_nearer_ones_that_share_its_first(
     entries.push(entry(&[&name], TOKYO, Kind::Poi, POI, "Far"));
     let found = answers(&archive(entries), &name, ZURICH, 12).await;
     assert_eq!(found, [format!("{name}, Far")]);
+}
+
+#[tokio::test]
+async fn a_landmark_is_found_from_afar_though_nearer_shards_hold_its_words() {
+    // Around Zürich, in shards nearer than Tokyo's, each word of the tower's name is in a
+    // name of its own. Looked for where its words are, the tower is never reached: that is
+    // what a reader in Lisbon was told of the Eiffel Tower.
+    let mut entries = streets_at_zurich();
+    for [east, north] in [[-1.0, 0.0], [1.0, 0.0], [0.0, -1.0], [0.0, 1.0]] {
+        let at = [
+            ZURICH[0] + east * 2_000_000.0,
+            ZURICH[1] + north * 2_000_000.0,
+        ];
+        for name in ["Skytree Café", "Old Tower", "Tower Skytree-Bar"] {
+            entries.push(entry(&[name], at, Kind::Poi, POI, "Near"));
+        }
+    }
+    let tower = |names: &[&str], prominence| entry(names, TOKYO, Kind::Poi, prominence, "墨田区");
+    entries.push(tower(&["東京スカイツリー", "Skytree Tower"], POI));
+    let known = tower(
+        &["東京スカイツリー", "Skytree Tower", "Torre di Tokyo"],
+        CITY,
+    );
+
+    let unknown = archive(entries.clone());
+    let bytes = archive_with(entries, vec![known]);
+    let tokyo = "東京スカイツリー, 墨田区".to_owned();
+    for typed in ["skytree tower", "skytree tow", "torre di tokyo"] {
+        let before = answers(&unknown, typed, ZURICH, 12).await;
+        assert_ne!(before.first(), Some(&tokyo), "{typed}: {before:?}");
+        let found = answers(&bytes, typed, ZURICH, 12).await;
+        assert_eq!(found.first(), Some(&tokyo), "{typed}: {found:?}");
+        let times = found.iter().filter(|name| **name == tokyo).count();
+        assert_eq!(times, 1, "one thing, though it is written twice");
+    }
+}
+
+#[tokio::test]
+async fn a_landmark_answers_to_its_name_and_not_to_a_word_of_it() {
+    // The Universal Postal Union goes by a name in every language, and is not what a reader
+    // after the post office down the road means by one word of them.
+    let post = entry(&["Poststelle"], ZURICH, Kind::Poi, POI, "Zürich");
+    let union =
+        |names: &[&str], prominence| entry(names, LAUSANNE, Kind::Poi, prominence, "Lausanne");
+    let mut entries = swiss();
+    entries.extend([post, union(&["Weltverein"], POI)]);
+    let known = union(&["Weltverein", "Postal Union", "Unione postale"], CITY);
+    let bytes = archive_with(entries, vec![known]);
+    for typed in ["post", "posta", "postel", "union"] {
+        let found = answers(&bytes, typed, ZURICH, 12).await;
+        let meant = found.contains(&"Weltverein, Lausanne".to_owned());
+        assert!(!meant, "{typed}: {found:?}");
+    }
+    let found = answers(&bytes, "postal un", ZURICH, 12).await;
+    assert_eq!(found.first().unwrap(), "Weltverein, Lausanne");
 }
 
 #[tokio::test]

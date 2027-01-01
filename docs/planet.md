@@ -154,7 +154,7 @@ The stages, in the order they run, and what each leaves in `/srv/arpentry/out`:
 | `import` | reads the water, the ice and the planet into collections or, when `ARPENTRY_FLAVOR` is `overture`, Overture's themes in place of the planet, its land cover among them, with the canopy files in `inputs/canopy`, of which there are none unless `scripts/canopy.sh` fetched some | |
 | `derive` | builds the collections the map's tiles read | |
 | `export` | renders zooms 0 to 14, and checks the archive with `pmtiles verify` | `planet.pmtiles` |
-| `search` | builds the places and indexes them (`docs/search.md` §5) | `planet.gazetteer` |
+| `search` | builds the places, reads the landmarks out of Wikidata's dump and indexes them (`docs/search.md` §5) | `planet.gazetteer` |
 | `items` | reads the items the places link to out of Wikimedia's dumps (`docs/wikidata.md`) | `planet.items` |
 | `routing` | imports, orders and contracts the roads, for a car (`docs/routing.md`) | `routing/car.routing` |
 

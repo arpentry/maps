@@ -72,6 +72,9 @@ routing archives from the same extract ([routing.md](routing.md)):
 ```sh
 arpentry-basemap derive map/map.js data places
 arpentry index data/places region.gazetteer
+# or, for the landmarks to be found by name from anywhere, from Wikidata's dump of 156 GB:
+arpentry landmarks latest-all.json.gz data
+arpentry index data/places region.gazetteer --landmarks data/landmarks
 arpentry route build region.osm.pbf data/routing
 arpentry route serve data/routing                       # http://127.0.0.1:8090
 ```

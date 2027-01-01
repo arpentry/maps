@@ -24,6 +24,7 @@
 //!         feature: 1,
 //!         details: Details::default(),
 //!     }],
+//!     [],
 //!     &path,
 //! )?;
 //!

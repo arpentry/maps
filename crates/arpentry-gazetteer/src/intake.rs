@@ -17,7 +17,8 @@ pub fn entries(collection: &Collection) -> impl Iterator<Item = Entry> + '_ {
     collection.iter().filter_map(|feature| entry(&feature))
 }
 
-fn entry(feature: &FeatureRef<'_>) -> Option<Entry> {
+/// The entry a feature of the collection is, or `None` for one that carries no name.
+pub(crate) fn entry(feature: &FeatureRef<'_>) -> Option<Entry> {
     let names = crate::classify::names(feature);
     if names.is_empty() {
         return None;

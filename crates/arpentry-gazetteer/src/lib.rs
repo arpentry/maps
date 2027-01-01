@@ -13,6 +13,8 @@
 //!   tools that already exist.
 //! - [`entries`] reads such a collection back as the [`Entry`](arpentry_search::Entry)
 //!   values [`arpentry_search::build`] takes.
+//! - [`known`] finds among them what the world knows by name, out of a collection of
+//!   [`landmark`]s.
 //!
 //! The two are one contract, which is why they are one crate: the tags the recipes write
 //! are the tags the intake reads, and splitting them would put that agreement in two places
@@ -30,9 +32,11 @@ mod classify;
 mod details;
 mod hours;
 mod intake;
+mod landmarks;
 mod recipes;
 
 pub use intake::entries;
+pub use landmarks::{LANDMARKS, LEAST_SITELINKS, known, landmark};
 pub use recipes::{Origin, Source, recipes};
 
 /// The collection the recipes write and the index reads.

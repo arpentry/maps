@@ -15,7 +15,7 @@ December 2026. It is not legal advice: read the source's page before publishing.
 | [Canopy height](https://registry.opendata.aws/dataforgood-fb-forestsv2/) of Meta and the World Resources Institute | `scripts/canopy.sh`, `arpentry import --at-least` | CC BY 4.0 | credit its authors, and Vantor for the imagery |
 | [Mapterhorn](https://mapterhorn.com/attribution/) terrain | `arpentry-relief`, `arpentry route build --elevation` | an open licence for each elevation model it is made of | credit Mapterhorn, whose attribution page lists the models |
 | [GEBCO](https://www.gebco.net/data-products/gridded-bathymetry-data) grid | `arpentry-relief --relief bathymetry` | public domain, with conditions of use | credit the GEBCO Bathymetric Compilation Group and name the grid's year |
-| [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) | `arpentry wikidata` | CC0 1.0 | nothing |
+| [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) | `arpentry wikidata`, `arpentry landmarks` | CC0 1.0 | nothing |
 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/Commons:Licensing) files | `arpentry wikidata` | each file its own | credit each picture's author and licence; a file without a licence the crate knows is left out |
 | [Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Copyrights) articles | the places Worker, as it answers | CC BY-SA 4.0 | credit the article, its revision and its licence, which the answers carry |
 

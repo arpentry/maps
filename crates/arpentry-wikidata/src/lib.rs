@@ -8,6 +8,8 @@
 //!
 //! - [`References`] counts the items a map links to.
 //! - [`build()`] reads the [`Dumps`] once each and writes the archive.
+//! - [`landmarks()`] reads the things many wikis write about out of the Wikidata dump, with
+//!   where they are, which is how a gazetteer learns what the world knows by name.
 //! - [`Items`] opens one over any [`arpentry_io::AsyncReadAt`] and answers an item with its
 //!   [`Item`].
 //!
@@ -50,6 +52,7 @@ mod codec;
 mod dump;
 mod error;
 mod item;
+mod landmark;
 mod licence;
 mod references;
 mod related;
@@ -59,5 +62,6 @@ pub use archive::Items;
 pub use build::{Dumps, Summary, build};
 pub use error::{Error, Result};
 pub use item::{Date, Image, Item, Localized, Population, Precision, Related, Relation, Role};
+pub use landmark::{Landmark, landmarks};
 pub use licence::Licence;
 pub use references::References;

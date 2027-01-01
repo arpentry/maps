@@ -23,6 +23,9 @@ const LAUSANNE: (f64, f64) = (6.633, 46.519);
 const GENEVA: (f64, f64) = (6.143, 46.204);
 const ZURICH: (f64, f64) = (8.541, 47.376);
 const ZERMATT: (f64, f64) = (7.748, 46.021);
+const LISBON: (f64, f64) = (-9.14, 38.72);
+/// The middle of the world, which is where a query that says no place is asked from.
+const NOWHERE: (f64, f64) = (0.0, 0.0);
 
 /// What is asked, from where, at what zoom, and the name the first answer should carry.
 const QUERIES: &[(&str, (f64, f64), u8, &str)] = &[
@@ -86,6 +89,21 @@ const QUERIES: &[(&str, (f64, f64), u8, &str)] = &[
     // whole name is worth more than any distance -- which no query showed until a name was
     // looked for beyond the reader's shards.
     ("dieci", GENEVA, 12, "10' dieci, Genève"),
+    // A landmark is known by its name from anywhere, in any language: from across the
+    // country, from abroad, and by a reader who says no place.
+    ("chateau de chillon", ZURICH, 12, "Château de Chillon"),
+    ("chillon castle", LISBON, 11, "Château de Chillon"),
+    ("schloss chillon", NOWHERE, 0, "Château de Chillon"),
+    ("rhine falls", GENEVA, 12, "Rheinfall"),
+    ("grossmünster", LISBON, 11, "Grossmünster"),
+    ("jet d'eau", ZURICH, 12, "Jet d'eau"),
+    ("matterhorn", LISBON, 11, "Matterhorn"),
+    ("matterhorn", NOWHERE, 0, "Matterhorn"),
+    // A lake, whose point Wikidata and the map put kilometres apart.
+    ("lake geneva", LISBON, 11, "Le Léman"),
+    // And a town is still the town, not the station or the landmark that bears its name.
+    ("zermatt", LISBON, 11, "Zermatt"),
+    ("lausanne", NOWHERE, 0, "Lausanne"),
 ];
 
 #[tokio::main(flavor = "current_thread")]

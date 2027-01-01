@@ -315,7 +315,7 @@ fn credit(creators: &[Statement]) -> Option<String> {
 
 /// The statements Wikidata ranks best: the preferred ones where there are any, else the
 /// normal ones. A deprecated statement is one Wikidata keeps to say it is wrong.
-fn best(statements: &[Statement]) -> impl Iterator<Item = &Statement> {
+pub(crate) fn best(statements: &[Statement]) -> impl Iterator<Item = &Statement> {
     let preferred = statements.iter().any(|s| s.rank == Rank::Preferred);
     let wanted = if preferred {
         Rank::Preferred
@@ -376,8 +376,8 @@ struct Entity {
 }
 
 #[derive(Deserialize)]
-struct Term {
-    value: String,
+pub(crate) struct Term {
+    pub(crate) value: String,
 }
 
 #[derive(Deserialize)]
@@ -455,7 +455,7 @@ struct Statements {
 }
 
 #[derive(Deserialize)]
-struct Statement {
+pub(crate) struct Statement {
     mainsnak: Snak,
     #[serde(default)]
     rank: Rank,
@@ -466,7 +466,7 @@ struct Statement {
 impl Statement {
     /// The statement's value; `None` for one that says there is some value, or none,
     /// without saying which.
-    fn value(&self) -> Option<&Value> {
+    pub(crate) fn value(&self) -> Option<&Value> {
         self.mainsnak
             .datavalue
             .as_ref()
@@ -495,7 +495,7 @@ enum Rank {
 }
 
 /// An object, or the empty array PHP writes an empty one as.
-fn object<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+pub(crate) fn object<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
     D: Deserializer<'de>,
     T: Deserialize<'de> + Default,

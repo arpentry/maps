@@ -305,9 +305,10 @@ checksum() {
 
 # The four dumps the items are read from (docs/wikidata.md §5): every Wikidata item, every
 # Commons file's structured data, and the two tables that file a page in a category, of one
-# run, since the one names categories by the other's numbers. They are the inputs no stage
-# but the items reads, and the largest after Mapterhorn's: put inputs/wikimedia on another
-# disk, as a link, to keep them apart and keep them after a clean.
+# run, since the one names categories by the other's numbers. No stage but the
+# items reads them, save the search, which has its landmarks from the first. They are the
+# largest inputs after Mapterhorn's: put inputs/wikimedia on another disk, as a link, to keep
+# them apart and keep them after a clean.
 fetch_wikimedia() {
     wikimedia other/wikibase/wikidatawiki wikidata all.json.gz
     wikimedia other/wikibase/commonswiki commons mediainfo.json.gz
@@ -472,11 +473,16 @@ stage_search() {
     once search.candidates timed arpentry-basemap derive "$MAP" "$DATA" \
         places.point places.line places.area "${addresses[@]}"
     once search.places timed arpentry-basemap derive "$MAP" "$DATA" places
+    # What the world knows by name, which the index looks for among the places: one pass over
+    # the dump the items are read from.
+    local dump=$INPUTS/wikimedia/wikidata-all.json.gz
+    [[ -e $dump ]] || die "no Wikidata dump at $dump: run the fetch stage"
+    once search.landmarks timed arpentry-basemap landmarks "$dump" "$DATA"
     # The archive is written to a temporary file beside it and renamed when whole; these are
     # what an interrupted one left.
     find "$OUT" -maxdepth 1 -name '.tmp*' -delete
     once search.index timed arpentry-basemap index "$DATA/places" \
-        "${addresses[@]/#/$DATA/}" "$GAZETTEER"
+        "${addresses[@]/#/$DATA/}" "$GAZETTEER" --landmarks "$DATA/landmarks"
 }
 
 # What a place's card shows from Wikidata and Commons (docs/wikidata.md), for the items the

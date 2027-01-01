@@ -260,15 +260,19 @@ impl<S: AsyncReadAt> Index<S> {
         for reading in &readings {
             let Some(place) = &reading.place else {
                 // The whole of it as a name. The places shard is read too, so that a town
-                // is found from across the country whichever tier-2 shard it was cut into.
+                // is found from across the country whichever tier-2 shard it was cut into,
+                // and a landmark from anywhere.
                 let called = self.called(&reading.what).await?;
                 let before = answers.len();
-                answers.find(
-                    local.iter().chain(&called),
-                    &reading.what,
-                    viewport,
-                    weights,
-                );
+                answers.find(&local, &reading.what, viewport, weights);
+                for shard in &called {
+                    for (entry, quality) in found(shard, &reading.what) {
+                        if is_settled(&entry) || names_most_of(&reading.what, &entry) {
+                            let score = rank::score(&entry, quality, viewport, weights);
+                            answers.add(entry, score);
+                        }
+                    }
+                }
                 // Short of an answer, the nearest shards that hold the name, wherever they
                 // are. Only then, so that a name found at the reader costs no more reads
                 // than it did.
@@ -316,8 +320,7 @@ impl<S: AsyncReadAt> Index<S> {
             let called = self.called(place).await?;
             for shard in called.iter().chain(local) {
                 for (entry, quality) in found(shard, place) {
-                    let settled = matches!(entry.kind, Kind::Place | Kind::Administrative);
-                    if !settled || quality == Match::Term {
+                    if !is_settled(&entry) || quality == Match::Term {
                         continue;
                     }
                     let score = rank::score(&entry, quality, &query.viewport, &query.weights);
@@ -639,6 +642,25 @@ fn found(shard: &Shard, asked: &Asked) -> Vec<(Entry, Match)> {
         .into_iter()
         .filter_map(|found| Some((shard.entry(found.index)?, found.quality)))
         .collect()
+}
+
+/// Whether an entry is somewhere a reader can mean by *near there*: a settlement or a
+/// boundary.
+fn is_settled(entry: &Entry) -> bool {
+    matches!(entry.kind, Kind::Place | Kind::Administrative)
+}
+
+/// Whether what was asked is a name of the entry, or the first three quarters of one.
+///
+/// What a landmark has to be called to be meant. It goes by a name in every language, and
+/// ranks with the cities: asked for by any word of any of them it would be the answer to
+/// most of what is half typed or mistyped -- `post` the Universal Postal Union's -- and by
+/// half a name, `stadion` was Geneva's to a reader in Bern.
+fn names_most_of(asked: &Asked, entry: &Entry) -> bool {
+    entry.names.iter().any(|name| {
+        let key = normalize(name);
+        key.starts_with(&asked.key) && asked.key.chars().count() * 4 >= key.chars().count() * 3
+    })
 }
 
 /// Drops the opened shards wanted longest ago, from the back, until the rest hold at most
