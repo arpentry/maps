@@ -106,7 +106,8 @@ builds their pages.
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the checks CI runs and the conventions.
+The code is yours to use, change and fork. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the
+checks CI runs and the conventions, and says how to reach us.
 [SECURITY.md](SECURITY.md) says how to report a vulnerability.
 
 ## Licence

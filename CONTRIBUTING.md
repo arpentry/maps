@@ -1,8 +1,11 @@
 # Contributing
 
-Bug reports, questions and changes are welcome, as issues and pull requests on
-[arpentry/maps](https://github.com/arpentry/maps). For a change larger than a fix, open an
-issue first: it is cheaper to disagree about a paragraph than about a branch. A vulnerability is
+Arpentry Maps is a small project, and its code is open: use it, change it, and fork it to take it
+where you need it to go. What follows is as useful to a fork as it is here.
+
+Bug reports and questions are welcome, as issues on
+[arpentry/maps](https://github.com/arpentry/maps). Changes come mostly from people we already work
+with, so talk to us in an issue before you write one for this repository. A vulnerability is
 reported in private, as [SECURITY.md](SECURITY.md) says.
 
 ## Setup
@@ -87,8 +90,9 @@ was measured or tried, on what. Say what was not tested too.
 
 ## Pull requests
 
-A pull request says what it changes, why, and how you checked it. A maintainer merges. Merging
-deploys nothing: `www.arpentry.com` takes this repository at a commit it names.
+A pull request follows from a conversation. It says what it changes, why, and how you checked it.
+A maintainer decides what is merged. Merging deploys nothing: `www.arpentry.com` takes this
+repository at a commit it names.
 
 ## Licence
 
